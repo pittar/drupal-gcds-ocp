@@ -35,3 +35,110 @@ components:
           value: "drupal"
         - name: MYSQL_ROOT_PASSWORD
           value: "root"
+commands:
+  - id: setup-drupal
+    exec:
+      label: "1. Setup Drupal + GCDS (First-Time / Sync)"
+      component: drupal-web
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: "./scripts/setup-drupal.sh"
+      group:
+        kind: build
+        isDefault: true
+  - id: start-server
+    exec:
+      label: "2. Start Drupal Server (Foreground, Port 8080)"
+      component: drupal-web
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: "./scripts/start-server.sh --foreground"
+      group:
+        kind: run
+        isDefault: true
+  - id: start-server-bg
+    exec:
+      label: "Start Drupal Server (Background Daemon)"
+      component: drupal-web
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: "./scripts/start-server.sh --daemon"
+      group:
+        kind: run
+  - id: stop-server
+    exec:
+      label: "Stop Drupal Server"
+      component: drupal-web
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: "./scripts/stop-server.sh"
+      group:
+        kind: run
+  - id: composer-install
+    exec:
+      label: "Composer: Install Dependencies"
+      component: drupal-web
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: "composer install --no-interaction"
+      group:
+        kind: build
+  - id: drush-cr
+    exec:
+      label: "Drush: Rebuild Cache (cr)"
+      component: drupal-web
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: "./vendor/bin/drush cache:rebuild"
+      group:
+        kind: build
+  - id: drush-cex
+    exec:
+      label: "Drush: Export Config to config/sync (cex)"
+      component: drupal-web
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: "./vendor/bin/drush config:export --yes"
+      group:
+        kind: build
+  - id: drush-cim
+    exec:
+      label: "Drush: Import Config from config/sync (cim)"
+      component: drupal-web
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: "./vendor/bin/drush config:import --yes && ./vendor/bin/drush cache:rebuild"
+      group:
+        kind: build
+  - id: drush-uli
+    exec:
+      label: "Drush: Generate Admin Login Link (uli)"
+      component: drupal-web
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: "./vendor/bin/drush user:login"
+      group:
+        kind: run
+  - id: drush-watchdog
+    exec:
+      label: "Drush: Tail Drupal Logs (ws --tail)"
+      component: drupal-web
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: "./vendor/bin/drush watchdog:show --tail"
+      group:
+        kind: run
+  - id: drush-status
+    exec:
+      label: "Drush: Site Status & Requirements"
+      component: drupal-web
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: "./vendor/bin/drush status && ./vendor/bin/drush core:requirements --severity=1"
+      group:
+        kind: test
+        isDefault: true
+  - id: composer-audit
+    exec:
+      label: "Composer: Security Audit"
+      component: drupal-web
+      workingDir: ${PROJECT_SOURCE}
+      commandLine: "composer audit"
+      group:
+        kind: test
+  - id: db-shell
+    exec:
+      label: "MariaDB: Interactive SQL Shell"
+      component: mariadb
+      commandLine: 'mariadb -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"'
+      group:
+        kind: run

@@ -1,0 +1,20 @@
+uuid: bf6c4f4b-3610-48a4-8bcf-5f934bb1e6d7
+langcode: en
+status: true
+dependencies:
+  theme:
+    - gcds
+_core:
+  default_config_hash: kS_bn150yD1JkjLZ3KXzxiu_utZAeHo3lBg8JHFLv60
+id: gcds_local_actions
+theme: gcds
+region: content
+weight: -10
+provider: null
+plugin: local_actions_block
+settings:
+  id: local_actions_block
+  label: 'Primary admin actions'
+  label_display: '0'
+  provider: core
+visibility: {  }

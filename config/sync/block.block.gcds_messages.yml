@@ -1,0 +1,22 @@
+uuid: c0dc42a0-1f7a-4637-b443-3e181246b4a3
+langcode: en
+status: true
+dependencies:
+  module:
+    - system
+  theme:
+    - gcds
+_core:
+  default_config_hash: '-8PL5mB7TwwrfyG9iaRNdXu5NdHT6M2jsbl4DFI3J0w'
+id: gcds_messages
+theme: gcds
+region: highlighted
+weight: 0
+provider: null
+plugin: system_messages_block
+settings:
+  id: system_messages_block
+  label: 'Status messages'
+  label_display: '0'
+  provider: system
+visibility: {  }

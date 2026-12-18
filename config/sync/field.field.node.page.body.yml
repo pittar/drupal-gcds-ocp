@@ -1,0 +1,26 @@
+uuid: 8a756523-2497-4016-ac79-293269d4cff2
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.storage.node.body
+    - node.type.page
+  module:
+    - text_with_summary
+_core:
+  default_config_hash: c4dSrkYviM0vGGQDhOS9wGRL-CX58DQHFvzaZINnuJY
+id: node.page.body
+field_name: body
+entity_type: node
+bundle: page
+label: Body
+description: ''
+required: false
+translatable: true
+default_value: {  }
+default_value_callback: ''
+settings:
+  display_summary: true
+  required_summary: false
+  allowed_formats: {  }
+field_type: text_with_summary

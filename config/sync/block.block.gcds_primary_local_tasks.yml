@@ -1,0 +1,22 @@
+uuid: 76e0c821-dd7a-4fa5-bd1a-2e630a33462c
+langcode: en
+status: true
+dependencies:
+  theme:
+    - gcds
+_core:
+  default_config_hash: KxeVrufbNdEHyWTX59ecZS4IKqRyAZHDmElZrPbUMmo
+id: gcds_primary_local_tasks
+theme: gcds
+region: gcds_header_banner
+weight: 0
+provider: null
+plugin: local_tasks_block
+settings:
+  id: local_tasks_block
+  label: 'Primary tabs'
+  label_display: '0'
+  provider: core
+  primary: true
+  secondary: false
+visibility: {  }

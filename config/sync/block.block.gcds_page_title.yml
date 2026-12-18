@@ -1,0 +1,20 @@
+uuid: f3430849-7043-4ff4-a7f9-00317679aecc
+langcode: en
+status: true
+dependencies:
+  theme:
+    - gcds
+_core:
+  default_config_hash: CaTkocqIGci5JCxUVHC6mwT3he3MSfhVvucVivgebdI
+id: gcds_page_title
+theme: gcds
+region: gcds_header_banner
+weight: -30
+provider: null
+plugin: page_title_block
+settings:
+  id: page_title_block
+  label: 'Page title'
+  label_display: '0'
+  provider: core
+visibility: {  }

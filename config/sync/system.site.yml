@@ -1,0 +1,14 @@
+_core:
+  default_config_hash: 8Dt5RwcCjBWPI26uQwNdylRsMslnf_lXx8DlHKso6BQ
+langcode: en
+uuid: 41d8ef58-77d4-4cb4-9937-5c3ec7a6b052
+name: 'Drupal GCDS'
+mail: admin@example.com
+slogan: ''
+page:
+  403: ''
+  404: ''
+  front: /node/3
+weight_select_max: 100
+default_langcode: en
+mail_notification: null

@@ -1,0 +1,22 @@
+uuid: 33090b5a-5d58-41bb-8605-884c7fd317a3
+langcode: en
+status: true
+dependencies:
+  module:
+    - system
+  theme:
+    - gcds
+_core:
+  default_config_hash: A0bSgTfhz7M_3ljjCoyrdKWwh-8s_9VsLVJzb4fzE3c
+id: gcds_content
+theme: gcds
+region: content
+weight: 0
+provider: null
+plugin: system_main_block
+settings:
+  id: system_main_block
+  label: 'Main page content'
+  label_display: '0'
+  provider: system
+visibility: {  }
