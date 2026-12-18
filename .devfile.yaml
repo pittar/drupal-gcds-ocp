@@ -1,0 +1,35 @@
+schemaVersion: 2.2.2
+metadata:
+  name: drupal-gcds
+components:
+  - name: drupal-web
+    container:
+      image: registry.redhat.io/devspaces/udi-rhel9:3.32.1
+      memoryLimit: 4Gi
+      mountSources: true
+      endpoints:
+        - name: http-drupal
+          targetPort: 8080
+          exposure: public
+      env:
+        - name: DB_HOST
+          value: "127.0.0.1" # Sidecars share the same pod network
+        - name: DB_NAME
+          value: "drupal"
+        - name: DB_USER
+          value: "drupal"
+        - name: DB_PASS
+          value: "drupal"
+  - name: mariadb
+    container:
+      image: registry.redhat.io/rhel9/mariadb-1011:latest
+      memoryLimit: 1Gi
+      env:
+        - name: MYSQL_DATABASE
+          value: "drupal"
+        - name: MYSQL_USER
+          value: "drupal"
+        - name: MYSQL_PASSWORD
+          value: "drupal"
+        - name: MYSQL_ROOT_PASSWORD
+          value: "root"
