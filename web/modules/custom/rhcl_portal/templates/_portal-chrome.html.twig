@@ -1,0 +1,81 @@
+{#
+/**
+ * @file
+ * Shared theme-agnostic portal navigation bar, real Drupal/Keycloak
+ * authentication status controls, and catalog preview notice.
+ */
+#}
+<div class="rhcl-portal__topbar" role="region" aria-label="{{ 'Developer portal navigation'|t }}">
+  <nav class="rhcl-portal__nav" aria-label="{{ 'Developer portal sections'|t }}">
+    <a
+      href="{{ path('rhcl_portal.catalog') }}"
+      class="rhcl-portal__nav-link{% if active_route == 'catalog' %} is-active{% endif %}"
+      {% if active_route == 'catalog' %}aria-current="page"{% endif %}
+    >
+      <svg class="rhcl-portal__icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <rect x="2.5" y="2.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.6"/>
+        <rect x="11.5" y="2.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.6"/>
+        <rect x="2.5" y="11.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.6"/>
+        <rect x="11.5" y="11.5" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.6"/>
+      </svg>
+      <span>{{ 'Discover APIs'|t }}</span>
+    </a>
+    <a
+      href="{{ path('rhcl_portal.my_apps') }}"
+      class="rhcl-portal__nav-link{% if active_route == 'my_apps' %} is-active{% endif %}"
+      {% if active_route == 'my_apps' %}aria-current="page"{% endif %}
+    >
+      <svg class="rhcl-portal__icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <rect x="3" y="4" width="14" height="12" rx="1.75" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M7 8.5 9.25 10 7 11.5M10.5 12h2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>{{ 'My Applications'|t }}</span>
+      {% if not is_authenticated %}
+        <span class="rhcl-portal__nav-lock" title="{{ 'Login required'|t }}" aria-label="{{ 'Login required'|t }}">
+          <svg class="rhcl-portal__icon-xs" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <rect x="3.5" y="7.5" width="9" height="6" rx="1.2" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M5.5 7.5V5.5a2.5 2.5 0 0 1 5 0v2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </span>
+      {% endif %}
+    </a>
+  </nav>
+
+  <div class="rhcl-portal__session">
+    {% if is_authenticated %}
+      <div class="rhcl-portal__user-chip" title="{{ developer_user.idp }}">
+        <span class="rhcl-portal__avatar" aria-hidden="true">{{ developer_user.initials }}</span>
+        <span class="rhcl-portal__user-meta">
+          <strong>{{ developer_user.name }}</strong>
+          <span>{{ developer_user.email ?: developer_user.organization }}</span>
+        </span>
+      </div>
+      <a
+        href="{{ path('user.logout') }}"
+        class="rhcl-portal__btn rhcl-portal__btn--ghost rhcl-portal__btn--sm"
+      >
+        {{ 'Sign out'|t }}
+      </a>
+    {% else %}
+      <span class="rhcl-portal__pill rhcl-portal__pill--neutral">{{ 'Public Browse'|t }}</span>
+      <a
+        href="{{ oidc_configured ? path('rhcl_portal.login', {}, {'query': {'return': current_path|default('/developer-portal')}}) : path('rhcl_portal.sign_in', {}, {'query': {'return': current_path|default('/developer-portal')}}) }}"
+        class="rhcl-portal__btn rhcl-portal__btn--primary rhcl-portal__btn--sm"
+      >
+        {{ 'Sign in with Keycloak'|t }}
+      </a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="rhcl-portal__preview-banner" role="status">
+  <span class="rhcl-portal__preview-dot" aria-hidden="true"></span>
+  <div class="rhcl-portal__preview-text">
+    <strong>{{ 'Catalog Preview'|t }}:</strong>
+    {% if oidc_configured %}
+      {{ 'Keycloak OpenID Connect authentication is active. API catalog entries and application provisioning actions remain mocked until connected to the RHCL/OpenShift Bridge microservice.'|t }}
+    {% else %}
+      {{ 'API catalog entries are mocked until connected to the RHCL/OpenShift Bridge microservice. Configure Keycloak OpenID Connect to enable live SSO sign-in.'|t }}
+    {% endif %}
+  </div>
+</div>

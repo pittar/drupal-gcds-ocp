@@ -1,0 +1,4 @@
+services:
+  rhcl_portal.catalog_provider:
+    class: Drupal\rhcl_portal\Catalog\MockApiCatalogProvider
+    arguments: []

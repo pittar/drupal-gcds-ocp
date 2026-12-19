@@ -1,0 +1,137 @@
+<?php
+
+/**
+ * @file
+ * Theme and OpenID Connect hook implementations for RHCL Developer Portal.
+ */
+
+declare(strict_types=1);
+
+use Drupal\user\UserInterface;
+
+/**
+ * Implements hook_theme().
+ */
+function rhcl_portal_theme(): array {
+  return [
+    'rhcl_portal_catalog' => [
+      'variables' => [
+        'apis' => [],
+        'categories' => [],
+        'auth_types' => [],
+        'lifecycles' => [],
+        'protocols' => [],
+        'stats' => [],
+        'active_route' => 'catalog',
+        'current_path' => '/developer-portal',
+        'developer_user' => [],
+        'is_authenticated' => FALSE,
+        'oidc_configured' => FALSE,
+      ],
+      'template' => 'rhcl-portal-catalog',
+    ],
+    'rhcl_portal_api_detail' => [
+      'variables' => [
+        'api' => [],
+        'apps' => [],
+        'active_route' => 'catalog',
+        'current_path' => '/developer-portal',
+        'developer_user' => [],
+        'is_authenticated' => FALSE,
+        'oidc_configured' => FALSE,
+      ],
+      'template' => 'rhcl-portal-api-detail',
+    ],
+    'rhcl_portal_my_apps' => [
+      'variables' => [
+        'apps' => [],
+        'apis' => [],
+        'apis_by_slug' => [],
+        'active_route' => 'my_apps',
+        'current_path' => '/developer-portal/my-apps',
+        'developer_user' => [],
+        'is_authenticated' => FALSE,
+        'oidc_configured' => FALSE,
+      ],
+      'template' => 'rhcl-portal-my-apps',
+    ],
+    'rhcl_portal_sign_in' => [
+      'variables' => [
+        'active_route' => 'sign_in',
+        'current_path' => '/developer-portal/sign-in',
+        'return_to' => '/developer-portal',
+        'gate_reason' => '',
+        'developer_user' => [],
+        'is_authenticated' => FALSE,
+        'oidc_configured' => FALSE,
+        'oidc_redirect_uri' => '',
+        'oidc_realm_label' => '',
+      ],
+      'template' => 'rhcl-portal-sign-in',
+    ],
+  ];
+}
+
+/**
+ * Implements hook_openid_connect_client_info_alter().
+ *
+ * Presents the generic OpenID Connect client as "Keycloak" on Drupal login UI.
+ */
+function rhcl_portal_openid_connect_client_info_alter(array &$client_info): void {
+  if (isset($client_info['generic'])) {
+    $client_info['generic']['label'] = t('Keycloak');
+  }
+}
+
+/**
+ * Implements hook_openid_connect_post_authorize().
+ *
+ * Captures Keycloak profile and organization claims (if present) into Drupal's
+ * user.data store so the Developer Portal reflects real Keycloak identity info
+ * without requiring custom database tables or fields.
+ */
+function rhcl_portal_openid_connect_post_authorize(UserInterface $account, array $context): void {
+  $userinfo = $context['userinfo'] ?? [];
+  $id_claims = $context['user_data'] ?? [];
+  $merged = array_merge(
+    is_array($id_claims) ? $id_claims : [],
+    is_array($userinfo) ? $userinfo : [],
+  );
+
+  $org_name = '';
+  $org_id = '';
+  if (!empty($merged['organization'])) {
+    if (is_string($merged['organization'])) {
+      $org_name = $merged['organization'];
+    }
+    elseif (is_array($merged['organization'])) {
+      $first_key = array_key_first($merged['organization']);
+      $first_val = $merged['organization'][$first_key];
+      if (is_string($first_val)) {
+        $org_name = $first_val;
+      }
+      elseif (is_array($first_val)) {
+        $org_name = (string) ($first_val['name'] ?? $first_key);
+        $org_id = (string) ($first_val['id'] ?? $first_key);
+      }
+      elseif (is_string($first_key)) {
+        $org_name = $first_key;
+      }
+    }
+  }
+  if (!empty($merged['org_id']) && is_string($merged['org_id'])) {
+    $org_id = $merged['org_id'];
+  }
+
+  $profile = [
+    'sub' => (string) ($context['sub'] ?? ($merged['sub'] ?? '')),
+    'name' => (string) ($merged['name'] ?? ($merged['preferred_username'] ?? $account->getDisplayName())),
+    'email' => (string) ($merged['email'] ?? $account->getEmail()),
+    'organization' => $org_name,
+    'org_id' => $org_id,
+    'issuer' => (string) ($merged['iss'] ?? ''),
+    'provider' => (string) ($context['plugin_id'] ?? 'generic'),
+  ];
+
+  \Drupal::service('user.data')->set('rhcl_portal', (int) $account->id(), 'oidc_profile', $profile);
+}

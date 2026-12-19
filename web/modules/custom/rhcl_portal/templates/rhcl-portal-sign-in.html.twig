@@ -1,0 +1,118 @@
+{#
+/**
+ * @file
+ * Keycloak (OpenID Connect) Sign-In Gate template (theme-agnostic).
+ */
+#}
+<div class="rhcl-portal" data-rhcl-sign-in>
+  {% include '@rhcl_portal/_portal-chrome.html.twig' %}
+
+  <section class="rhcl-portal__auth-gate" aria-labelledby="rhcl-auth-heading">
+    <div class="rhcl-portal__auth-card">
+      <p class="rhcl-portal__eyebrow">{{ 'Authentication Required · Keycloak OpenID Connect'|t }}</p>
+      <h2 id="rhcl-auth-heading" class="rhcl-portal__auth-title">
+        {{ 'Sign in to request API access and manage applications'|t }}
+      </h2>
+      <p class="rhcl-portal__hero-lead">
+        {{ gate_reason ?: 'Browsing APIs and documentation is public. Sign in with your Keycloak account when you are ready to subscribe an application and provision Red Hat Connectivity Link credentials.'|t }}
+      </p>
+
+      {% if is_authenticated %}
+        <div class="rhcl-portal__callout rhcl-portal__callout--success">
+          <h3>{{ 'You are already signed in'|t }}</h3>
+          <p>{{ 'Signed in as @name (@email).'|t({'@name': developer_user.name, '@email': developer_user.email}) }}</p>
+          <div class="rhcl-portal__auth-actions">
+            <a href="{{ return_to|default('/developer-portal') }}" class="rhcl-portal__btn rhcl-portal__btn--primary">
+              {{ 'Continue to Portal'|t }}
+            </a>
+            <a href="{{ path('user.logout') }}" class="rhcl-portal__btn rhcl-portal__btn--ghost">
+              {{ 'Sign out'|t }}
+            </a>
+          </div>
+        </div>
+      {% elseif oidc_configured %}
+        <div class="rhcl-portal__auth-actions">
+          <a
+            href="{{ path('rhcl_portal.login', {}, {'query': {'return': return_to|default('/developer-portal')}}) }}"
+            class="rhcl-portal__btn rhcl-portal__btn--primary rhcl-portal__btn--lg"
+          >
+            {{ 'Continue with Keycloak SSO'|t }}
+          </a>
+          <a
+            href="{{ path('rhcl_portal.catalog') }}"
+            class="rhcl-portal__btn rhcl-portal__btn--secondary rhcl-portal__btn--lg"
+          >
+            {{ 'Back to Public API Catalog'|t }}
+          </a>
+        </div>
+
+        <dl class="rhcl-portal__auth-meta">
+          <div>
+            <dt>{{ 'Identity Provider'|t }}</dt>
+            <dd>{{ 'Keycloak (OpenID Connect — Active)'|t }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'Realm'|t }}</dt>
+            <dd><code>{{ oidc_realm_label ?: 'configured'|t }}</code></dd>
+          </div>
+          <div>
+            <dt>{{ 'OIDC Redirect URI'|t }}</dt>
+            <dd><code class="rhcl-portal__code-inline">{{ oidc_redirect_uri }}</code></dd>
+          </div>
+        </dl>
+      {% else %}
+        <div class="rhcl-portal__callout rhcl-portal__callout--info">
+          <h3>{{ 'Keycloak OIDC Connection Needed'|t }}</h3>
+          <p>
+            {{ 'Drupal OpenID Connect is installed, but Keycloak client settings are not configured yet. Register the Redirect URI below in your Keycloak client, then provide your Keycloak URL, Realm, Client ID, and Client Secret via environment variables or Drupal Admin.'|t }}
+          </p>
+          <div class="rhcl-portal__endpoint-box">
+            <div class="rhcl-portal__endpoint-label">{{ 'Valid Redirect URI for Keycloak Client'|t }}</div>
+            <div class="rhcl-portal__copy-row">
+              <code class="rhcl-portal__code-inline">{{ oidc_redirect_uri }}</code>
+              <button type="button" class="rhcl-portal__btn rhcl-portal__btn--ghost rhcl-portal__btn--sm" data-rhcl-copy="{{ oidc_redirect_uri }}">
+                {{ 'Copy'|t }}
+              </button>
+            </div>
+          </div>
+          <p class="rhcl-portal__muted">
+            {{ 'Environment variables:'|t }}
+            <code>KEYCLOAK_BASE_URL</code>, <code>KEYCLOAK_REALM</code>, <code>KEYCLOAK_CLIENT_ID</code>, <code>KEYCLOAK_CLIENT_SECRET</code>
+            {{ '(or configure directly at'|t }}
+            <a href="/admin/config/services/openid-connect">/admin/config/services/openid-connect</a>{{ ').'|t }}
+          </p>
+        </div>
+
+        <div class="rhcl-portal__auth-actions">
+          <a
+            href="{{ path('user.login', {}, {'query': {'destination': return_to|default('/developer-portal')}}) }}"
+            class="rhcl-portal__btn rhcl-portal__btn--primary"
+          >
+            {{ 'Local Drupal Admin Sign-In'|t }}
+          </a>
+          <a
+            href="{{ path('rhcl_portal.catalog') }}"
+            class="rhcl-portal__btn rhcl-portal__btn--secondary"
+          >
+            {{ 'Back to Public API Catalog'|t }}
+          </a>
+        </div>
+      {% endif %}
+
+      <div class="rhcl-portal__auth-features">
+        <div>
+          <h3>{{ 'Public Discovery, Protected Credentials'|t }}</h3>
+          <p>{{ 'External developers can read API documentation and compare tiers openly before signing in with Keycloak.'|t }}</p>
+        </div>
+        <div>
+          <h3>{{ 'Keycloak 26 Organizations'|t }}</h3>
+          <p>{{ 'Multiple developers from the same partner agency share visibility into applications, subscriptions, and org-level rate limits.'|t }}</p>
+        </div>
+        <div>
+          <h3>{{ 'Auto-Provisioned Drupal Accounts'|t }}</h3>
+          <p>{{ 'First-time Keycloak logins automatically create and link a Drupal account via OpenID Connect without storing passwords in Drupal.'|t }}</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>

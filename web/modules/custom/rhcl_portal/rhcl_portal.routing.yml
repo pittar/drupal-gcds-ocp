@@ -1,0 +1,39 @@
+rhcl_portal.catalog:
+  path: '/developer-portal'
+  defaults:
+    _controller: '\Drupal\rhcl_portal\Controller\DeveloperPortalController::catalog'
+    _title: 'API Developer Portal'
+  requirements:
+    _access: 'TRUE'
+
+rhcl_portal.api_detail:
+  path: '/developer-portal/apis/{slug}'
+  defaults:
+    _controller: '\Drupal\rhcl_portal\Controller\DeveloperPortalController::apiDetail'
+    _title_callback: '\Drupal\rhcl_portal\Controller\DeveloperPortalController::apiDetailTitle'
+  requirements:
+    _access: 'TRUE'
+    slug: '[a-z0-9-]+'
+
+rhcl_portal.my_apps:
+  path: '/developer-portal/my-apps'
+  defaults:
+    _controller: '\Drupal\rhcl_portal\Controller\DeveloperPortalController::myApps'
+    _title: 'My Applications'
+  requirements:
+    _access: 'TRUE'
+
+rhcl_portal.sign_in:
+  path: '/developer-portal/sign-in'
+  defaults:
+    _controller: '\Drupal\rhcl_portal\Controller\DeveloperPortalController::signIn'
+    _title: 'Sign in to the Developer Portal'
+  requirements:
+    _access: 'TRUE'
+
+rhcl_portal.login:
+  path: '/developer-portal/login'
+  defaults:
+    _controller: '\Drupal\rhcl_portal\Controller\DeveloperPortalController::login'
+  requirements:
+    _access: 'TRUE'

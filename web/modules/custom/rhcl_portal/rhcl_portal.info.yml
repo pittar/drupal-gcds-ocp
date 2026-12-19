@@ -1,0 +1,6 @@
+name: 'RHCL Developer Portal'
+type: module
+description: 'Theme-agnostic External API Developer Portal UI for Red Hat Connectivity Link (RHCL 1.5) API discovery, Keycloak (RHBK 26) authentication UX, and self-service application sign-up.'
+package: 'Developer Portal'
+core_version_requirement: ^10.3 || ^11
+configure: rhcl_portal.catalog

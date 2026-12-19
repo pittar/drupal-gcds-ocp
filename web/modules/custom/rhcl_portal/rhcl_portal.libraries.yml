@@ -1,0 +1,10 @@
+portal:
+  version: 1.0.0
+  css:
+    theme:
+      css/rhcl-portal.css: { weight: 50 }
+  js:
+    js/rhcl-portal.js: {}
+  dependencies:
+    - core/drupal
+    - core/once

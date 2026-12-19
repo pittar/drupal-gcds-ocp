@@ -1,0 +1,1153 @@
+/**
+ * @file
+ * Theme-agnostic styles for the RHCL Developer Portal module.
+ *
+ * All rules are scoped to .rhcl-portal and driven by CSS custom properties
+ * (--rhcl-*) that automatically inherit GCDS tokens when the GCDS theme is
+ * active, while falling back to accessible neutral defaults on any Drupal theme.
+ */
+
+.rhcl-portal {
+  --rhcl-font-body: var(--gcds-font-families-body, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --rhcl-font-heading: var(--gcds-font-families-heading, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  --rhcl-font-mono: var(--gcds-font-families-monospace, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+
+  --rhcl-text: var(--gcds-text-primary, #1f2937);
+  --rhcl-text-muted: var(--gcds-text-secondary, #4b5563);
+  --rhcl-surface: var(--gcds-bg-white, #ffffff);
+  --rhcl-surface-subtle: var(--gcds-color-grayscale-50, #f6f8fa);
+  --rhcl-surface-elevated: #ffffff;
+  --rhcl-border: var(--gcds-color-grayscale-300, #cbd5e1);
+  --rhcl-border-subtle: #e2e8f0;
+
+  --rhcl-primary: var(--gcds-button-primary-default-background, #26374a);
+  --rhcl-primary-hover: var(--gcds-button-primary-hover-background, #1c2938);
+  --rhcl-primary-text: var(--gcds-button-primary-default-text, #ffffff);
+
+  --rhcl-link: var(--gcds-link-default, #284162);
+  --rhcl-link-hover: var(--gcds-link-hover, #0535d2);
+  --rhcl-focus: var(--gcds-focus-background, #0535d2);
+
+  --rhcl-radius: var(--gcds-border-radius-md, 0.375rem);
+  --rhcl-radius-sm: var(--gcds-border-radius-sm, 0.25rem);
+  --rhcl-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --rhcl-shadow-md: 0 6px 18px rgba(15, 23, 42, 0.08);
+
+  box-sizing: border-box;
+  font-family: var(--rhcl-font-body);
+  color: var(--rhcl-text);
+  line-height: 1.55;
+  margin-block: 0.75rem 3rem;
+}
+
+.rhcl-portal *,
+.rhcl-portal *::before,
+.rhcl-portal *::after {
+  box-sizing: border-box;
+}
+
+.rhcl-portal p,
+.rhcl-portal li,
+.rhcl-portal h2,
+.rhcl-portal h3 {
+  max-width: none;
+}
+
+.rhcl-portal code {
+  font-family: var(--rhcl-font-mono);
+  font-size: 0.875em;
+  background: var(--rhcl-surface-subtle);
+  border: 1px solid var(--rhcl-border-subtle);
+  border-radius: var(--rhcl-radius-sm);
+  padding: 0.1rem 0.35rem;
+  color: var(--rhcl-text);
+}
+
+/* --------------------------------------------------------------------------
+ * Top bar & mock preview banner
+ * -------------------------------------------------------------------------- */
+.rhcl-portal__topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.875rem;
+  padding: 0.75rem 1rem;
+  background: var(--rhcl-surface);
+  border: 1px solid var(--rhcl-border);
+  border-radius: var(--rhcl-radius);
+  box-shadow: var(--rhcl-shadow-sm);
+  margin-bottom: 0.875rem;
+}
+
+.rhcl-portal__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.rhcl-portal a.rhcl-portal__nav-link[href] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: var(--rhcl-radius-sm);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  color: var(--rhcl-text);
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.rhcl-portal a.rhcl-portal__nav-link[href]:hover {
+  background: var(--rhcl-surface-subtle);
+  color: var(--rhcl-primary);
+}
+
+.rhcl-portal a.rhcl-portal__nav-link.is-active[href],
+.rhcl-portal a.rhcl-portal__nav-link.is-active[href]:hover {
+  background: var(--rhcl-primary);
+  color: var(--rhcl-primary-text);
+}
+
+.rhcl-portal__icon {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex-shrink: 0;
+}
+
+.rhcl-portal__icon-xs {
+  width: 0.9rem;
+  height: 0.9rem;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.rhcl-portal__nav-lock {
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.7;
+}
+
+.rhcl-portal__login-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.rhcl-portal__login-prompt p {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.rhcl-portal__login-prompt-badge {
+  margin-bottom: 0.15rem;
+}
+
+.rhcl-portal__prompt-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  color: var(--rhcl-text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.rhcl-portal__prompt-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.35rem;
+}
+
+.rhcl-portal__session {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.rhcl-portal__user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.3rem 0.65rem 0.3rem 0.35rem;
+  background: var(--rhcl-surface-subtle);
+  border: 1px solid var(--rhcl-border-subtle);
+  border-radius: 999px;
+}
+
+.rhcl-portal__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: var(--rhcl-primary);
+  color: var(--rhcl-primary-text);
+  font-weight: 700;
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
+}
+
+.rhcl-portal__user-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  font-size: 0.8125rem;
+}
+
+.rhcl-portal__user-meta strong {
+  color: var(--rhcl-text);
+}
+
+.rhcl-portal__user-meta span {
+  color: var(--rhcl-text-muted);
+}
+
+.rhcl-portal__preview-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.7rem 1rem;
+  margin-bottom: 1.5rem;
+  border-radius: var(--rhcl-radius);
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-left: 4px solid #1d4ed8;
+  color: #1e3a8a;
+  font-size: 0.9rem;
+}
+
+.rhcl-portal__preview-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 999px;
+  background: #2563eb;
+  margin-top: 0.4rem;
+  flex-shrink: 0;
+}
+
+/* --------------------------------------------------------------------------
+ * Hero & summary metrics
+ * -------------------------------------------------------------------------- */
+.rhcl-portal__hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: center;
+  padding: 1.75rem;
+  margin-bottom: 1.5rem;
+  background: linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%);
+  border: 1px solid var(--rhcl-border);
+  border-radius: var(--rhcl-radius);
+}
+
+.rhcl-portal__hero--compact {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.rhcl-portal__eyebrow {
+  margin: 0 0 0.35rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--rhcl-link);
+}
+
+.rhcl-portal__hero-title {
+  margin: 0 0 0.6rem;
+  font-family: var(--rhcl-font-heading);
+  font-size: clamp(1.35rem, 2.2vw, 1.8rem);
+  line-height: 1.25;
+  color: var(--rhcl-text);
+}
+
+.rhcl-portal__hero-lead {
+  margin: 0;
+  color: var(--rhcl-text-muted);
+  font-size: 1rem;
+}
+
+.rhcl-portal__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.rhcl-portal__stat {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 0.85rem 1rem;
+  background: var(--rhcl-surface);
+  border: 1px solid var(--rhcl-border-subtle);
+  border-radius: var(--rhcl-radius);
+  box-shadow: var(--rhcl-shadow-sm);
+}
+
+.rhcl-portal__stat dt {
+  font-size: 0.8125rem;
+  color: var(--rhcl-text-muted);
+  margin: 0;
+}
+
+.rhcl-portal__stat dd {
+  font-family: var(--rhcl-font-heading);
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--rhcl-primary);
+  margin: 0 0 0.2rem;
+}
+
+/* --------------------------------------------------------------------------
+ * Filters & inputs
+ * -------------------------------------------------------------------------- */
+.rhcl-portal__filters {
+  padding: 1.15rem 1.25rem;
+  margin-bottom: 1.5rem;
+  background: var(--rhcl-surface);
+  border: 1px solid var(--rhcl-border);
+  border-radius: var(--rhcl-radius);
+  box-shadow: var(--rhcl-shadow-sm);
+}
+
+.rhcl-portal__filter-form {
+  display: grid;
+  grid-template-columns: minmax(14rem, 1.6fr) repeat(4, minmax(8.5rem, 1fr)) auto;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.rhcl-portal__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.rhcl-portal__field label {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--rhcl-text);
+  margin: 0;
+}
+
+.rhcl-portal__input,
+.rhcl-portal__select,
+.rhcl-portal__textarea {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--rhcl-border);
+  border-radius: var(--rhcl-radius-sm);
+  background: var(--rhcl-surface);
+  color: var(--rhcl-text);
+  font-family: inherit;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.rhcl-portal__select {
+  cursor: pointer;
+}
+
+.rhcl-portal__textarea {
+  resize: vertical;
+  min-height: 4.5rem;
+}
+
+.rhcl-portal__input:focus-visible,
+.rhcl-portal__select:focus-visible,
+.rhcl-portal__textarea:focus-visible,
+.rhcl-portal__btn:focus-visible,
+.rhcl-portal__tab:focus-visible {
+  outline: 3px solid var(--rhcl-focus);
+  outline-offset: 2px;
+}
+
+.rhcl-portal__results-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rhcl-border-subtle);
+  font-size: 0.875rem;
+  color: var(--rhcl-text-muted);
+}
+
+.rhcl-portal__results-count,
+.rhcl-portal__results-hint {
+  margin: 0;
+}
+
+/* --------------------------------------------------------------------------
+ * Buttons (explicit specificity so host theme link styles don't override text)
+ * -------------------------------------------------------------------------- */
+.rhcl-portal .rhcl-portal__btn,
+.rhcl-portal a.rhcl-portal__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1rem;
+  border-radius: var(--rhcl-radius-sm);
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.rhcl-portal .rhcl-portal__btn--sm,
+.rhcl-portal a.rhcl-portal__btn--sm {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+.rhcl-portal .rhcl-portal__btn--lg,
+.rhcl-portal a.rhcl-portal__btn--lg {
+  padding: 0.75rem 1.35rem;
+  font-size: 1rem;
+}
+
+.rhcl-portal .rhcl-portal__btn--full,
+.rhcl-portal a.rhcl-portal__btn--full {
+  width: 100%;
+}
+
+.rhcl-portal .rhcl-portal__btn--primary,
+.rhcl-portal a.rhcl-portal__btn.rhcl-portal__btn--primary[href] {
+  background: var(--rhcl-primary);
+  color: var(--rhcl-primary-text);
+  border-color: var(--rhcl-primary);
+}
+
+.rhcl-portal .rhcl-portal__btn--primary:hover,
+.rhcl-portal a.rhcl-portal__btn.rhcl-portal__btn--primary[href]:hover {
+  background: var(--rhcl-primary-hover);
+  border-color: var(--rhcl-primary-hover);
+  color: var(--rhcl-primary-text);
+}
+
+.rhcl-portal .rhcl-portal__btn--secondary,
+.rhcl-portal a.rhcl-portal__btn.rhcl-portal__btn--secondary[href] {
+  background: var(--rhcl-surface);
+  color: var(--rhcl-primary);
+  border-color: var(--rhcl-primary);
+}
+
+.rhcl-portal .rhcl-portal__btn--secondary:hover,
+.rhcl-portal a.rhcl-portal__btn.rhcl-portal__btn--secondary[href]:hover {
+  background: var(--rhcl-surface-subtle);
+  color: var(--rhcl-primary-hover);
+}
+
+.rhcl-portal .rhcl-portal__btn--ghost,
+.rhcl-portal a.rhcl-portal__btn.rhcl-portal__btn--ghost[href] {
+  background: var(--rhcl-surface);
+  color: var(--rhcl-text);
+  border-color: var(--rhcl-border);
+}
+
+.rhcl-portal .rhcl-portal__btn--ghost:hover,
+.rhcl-portal a.rhcl-portal__btn.rhcl-portal__btn--ghost[href]:hover {
+  background: var(--rhcl-surface-subtle);
+  color: var(--rhcl-text);
+}
+
+/* --------------------------------------------------------------------------
+ * Pills & Badges
+ * -------------------------------------------------------------------------- */
+.rhcl-portal__pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.rhcl-portal__pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.rhcl-portal__pill--lifecycle-ga,
+.rhcl-portal__pill--success {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.rhcl-portal__pill--lifecycle-beta,
+.rhcl-portal__pill--warning {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.rhcl-portal__pill--lifecycle-alpha {
+  background: #f3e8ff;
+  color: #6b21a8;
+}
+
+.rhcl-portal__pill--protocol,
+.rhcl-portal__pill--neutral {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.rhcl-portal__pill--auth-oauth2 {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.rhcl-portal__pill--auth-apikey {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.rhcl-portal__version {
+  font-family: var(--rhcl-font-mono);
+  font-size: 0.8rem;
+  color: var(--rhcl-text-muted);
+}
+
+/* --------------------------------------------------------------------------
+ * API Catalog Card Grid
+ * -------------------------------------------------------------------------- */
+.rhcl-portal__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+  gap: 1.25rem;
+}
+
+.rhcl-portal__card {
+  display: flex;
+  flex-direction: column;
+  padding: 1.25rem;
+  background: var(--rhcl-surface-elevated);
+  border: 1px solid var(--rhcl-border);
+  border-radius: var(--rhcl-radius);
+  box-shadow: var(--rhcl-shadow-sm);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.rhcl-portal__card:hover {
+  border-color: var(--rhcl-primary);
+  box-shadow: var(--rhcl-shadow-md);
+  transform: translateY(-2px);
+}
+
+.rhcl-portal__card-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.rhcl-portal__category-tag {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--rhcl-text-muted);
+}
+
+.rhcl-portal__card-title {
+  margin: 0 0 0.25rem;
+  font-family: var(--rhcl-font-heading);
+  font-size: 1.15rem;
+  line-height: 1.3;
+}
+
+.rhcl-portal__card-title a {
+  color: var(--rhcl-link);
+  text-decoration: none;
+}
+
+.rhcl-portal__card-title a:hover {
+  color: var(--rhcl-link-hover);
+  text-decoration: underline;
+}
+
+.rhcl-portal__card-owner {
+  margin: 0 0 0.7rem;
+  font-size: 0.84rem;
+  color: var(--rhcl-text-muted);
+}
+
+.rhcl-portal__card-summary {
+  margin: 0 0 1rem;
+  font-size: 0.94rem;
+  color: var(--rhcl-text);
+  flex-grow: 1;
+}
+
+.rhcl-portal__card-meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  padding: 0.75rem 0;
+  margin: 0 0 1rem;
+  border-top: 1px solid var(--rhcl-border-subtle);
+  border-bottom: 1px solid var(--rhcl-border-subtle);
+  font-size: 0.82rem;
+}
+
+.rhcl-portal__card-meta dt {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--rhcl-text-muted);
+  margin: 0 0 0.2rem;
+}
+
+.rhcl-portal__card-meta dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--rhcl-text);
+}
+
+.rhcl-portal__card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.rhcl-portal__empty {
+  text-align: center;
+  padding: 2.5rem 1.5rem;
+  background: var(--rhcl-surface-subtle);
+  border: 1px dashed var(--rhcl-border);
+  border-radius: var(--rhcl-radius);
+}
+
+.rhcl-portal__empty h3 {
+  margin: 0 0 0.4rem;
+}
+
+.rhcl-portal__empty p {
+  margin: 0 0 1rem;
+  color: var(--rhcl-text-muted);
+}
+
+/* --------------------------------------------------------------------------
+ * Panels, API Detail Layout, Tables, & Snippets
+ * -------------------------------------------------------------------------- */
+.rhcl-portal__backbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+}
+
+.rhcl-portal__back-link {
+  font-weight: 600;
+  color: var(--rhcl-link);
+  text-decoration: none;
+}
+
+.rhcl-portal__back-link:hover {
+  text-decoration: underline;
+}
+
+.rhcl-portal__crd-ref {
+  color: var(--rhcl-text-muted);
+  font-size: 0.85rem;
+}
+
+.rhcl-portal__detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(19rem, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.rhcl-portal__detail-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.rhcl-portal__panel {
+  padding: 1.35rem;
+  background: var(--rhcl-surface);
+  border: 1px solid var(--rhcl-border);
+  border-radius: var(--rhcl-radius);
+  box-shadow: var(--rhcl-shadow-sm);
+}
+
+.rhcl-portal__panel--sticky {
+  position: sticky;
+  top: 1.25rem;
+}
+
+.rhcl-portal__panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.rhcl-portal__section-title {
+  margin: 0.65rem 0 0.5rem;
+  font-family: var(--rhcl-font-heading);
+  font-size: 1.25rem;
+  line-height: 1.3;
+  color: var(--rhcl-text);
+}
+
+.rhcl-portal__panel > .rhcl-portal__section-title:first-child,
+.rhcl-portal__panel-head .rhcl-portal__section-title {
+  margin-top: 0;
+}
+
+.rhcl-portal__lead-text {
+  font-size: 1.05rem;
+  font-weight: 500;
+  margin: 0 0 0.65rem;
+}
+
+.rhcl-portal__muted {
+  color: var(--rhcl-text-muted);
+  font-size: 0.9rem;
+  margin: 0 0 1rem;
+}
+
+.rhcl-portal__endpoint-box {
+  margin: 1rem 0 1.25rem;
+  padding: 0.85rem 1rem;
+  background: var(--rhcl-surface-subtle);
+  border: 1px solid var(--rhcl-border-subtle);
+  border-radius: var(--rhcl-radius-sm);
+}
+
+.rhcl-portal__endpoint-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--rhcl-text-muted);
+  margin-bottom: 0.35rem;
+}
+
+.rhcl-portal__copy-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.rhcl-portal__code-inline {
+  word-break: break-all;
+}
+
+.rhcl-portal__kv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.9rem 1.25rem;
+  margin: 0;
+}
+
+.rhcl-portal__kv-grid dt {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--rhcl-text-muted);
+  margin: 0 0 0.2rem;
+}
+
+.rhcl-portal__kv-grid dd {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.rhcl-portal__scope-chip {
+  display: inline-block;
+  margin: 0.1rem 0.25rem 0.1rem 0;
+}
+
+.rhcl-portal__table-wrap {
+  overflow-x: auto;
+}
+
+.rhcl-portal__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  border-top: 1px solid var(--rhcl-border);
+}
+
+.rhcl-portal__table th,
+.rhcl-portal__table td {
+  padding: 0.65rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--rhcl-border-subtle);
+}
+
+.rhcl-portal__table th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--rhcl-text-muted);
+  background: var(--rhcl-surface-subtle);
+}
+
+.rhcl-portal__method {
+  display: inline-block;
+  min-width: 3.3rem;
+  text-align: center;
+  padding: 0.15rem 0.45rem;
+  border-radius: var(--rhcl-radius-sm);
+  font-family: var(--rhcl-font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.rhcl-portal__method--get {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.rhcl-portal__method--post {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.rhcl-portal__method--rpc,
+.rhcl-portal__method--tool {
+  background: #f3e8ff;
+  color: #6b21a8;
+}
+
+/* Tabs & Code Snippets */
+.rhcl-portal__tablist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  border-bottom: 1px solid var(--rhcl-border);
+  margin-bottom: 0.75rem;
+}
+
+.rhcl-portal__tab {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: var(--rhcl-radius-sm) var(--rhcl-radius-sm) 0 0;
+  background: transparent;
+  color: var(--rhcl-text-muted);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rhcl-portal__tab.is-active {
+  background: var(--rhcl-surface-subtle);
+  border-color: var(--rhcl-border);
+  color: var(--rhcl-primary);
+}
+
+.rhcl-portal__code-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.4rem;
+}
+
+.rhcl-portal__pre {
+  margin: 0;
+  padding: 1rem;
+  overflow-x: auto;
+  border-radius: var(--rhcl-radius-sm);
+  background: #0f172a;
+  color: #e2e8f0;
+  font-family: var(--rhcl-font-mono);
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.rhcl-portal__pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+}
+
+/* Sidebar Form & Callouts */
+.rhcl-portal__stack-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.rhcl-portal__inline-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+  align-items: end;
+}
+
+.rhcl-portal__field--wide {
+  grid-column: 1 / -1;
+}
+
+.rhcl-portal__form-buttons {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.rhcl-portal__callout {
+  margin-top: 1rem;
+  padding: 1rem;
+  border-radius: var(--rhcl-radius);
+  border: 1px solid var(--rhcl-border);
+}
+
+.rhcl-portal__callout h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1rem;
+}
+
+.rhcl-portal__callout p {
+  margin: 0 0 0.65rem;
+  font-size: 0.9rem;
+}
+
+.rhcl-portal__callout--success {
+  background: #f0fdf4;
+  border-color: #86efac;
+  border-left: 4px solid #16a34a;
+}
+
+.rhcl-portal__callout--info {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  border-left: 4px solid #2563eb;
+}
+
+.rhcl-portal__callout-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.rhcl-portal__callout-warn {
+  color: #92400e;
+  font-size: 0.84rem;
+}
+
+.rhcl-portal__secret-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.75rem;
+  margin-bottom: 0.85rem;
+  background: var(--rhcl-surface);
+  border: 1px solid var(--rhcl-border-subtle);
+  border-radius: var(--rhcl-radius-sm);
+}
+
+.rhcl-portal__secret-box code {
+  display: block;
+  margin-top: 0.2rem;
+  word-break: break-all;
+}
+
+.rhcl-portal__secret-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--rhcl-text-muted);
+}
+
+/* --------------------------------------------------------------------------
+ * My Applications Dashboard
+ * -------------------------------------------------------------------------- */
+.rhcl-portal__app-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+}
+
+.rhcl-portal__app-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.rhcl-portal__app-title {
+  margin: 0.5rem 0 0.3rem;
+  font-family: var(--rhcl-font-heading);
+  font-size: 1.25rem;
+}
+
+.rhcl-portal__app-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.rhcl-portal__cred-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem 1.25rem;
+  padding: 0.85rem 1rem;
+  margin-bottom: 1rem;
+  background: var(--rhcl-surface-subtle);
+  border: 1px solid var(--rhcl-border-subtle);
+  border-radius: var(--rhcl-radius-sm);
+  font-size: 0.88rem;
+}
+
+/* --------------------------------------------------------------------------
+ * Keycloak Sign-In Gate Preview
+ * -------------------------------------------------------------------------- */
+.rhcl-portal__auth-gate {
+  display: flex;
+  justify-content: center;
+  padding: 1rem 0 2rem;
+}
+
+.rhcl-portal__auth-card {
+  width: 100%;
+  max-width: 52rem;
+  padding: 2rem;
+  background: var(--rhcl-surface);
+  border: 1px solid var(--rhcl-border);
+  border-top: 4px solid var(--rhcl-primary);
+  border-radius: var(--rhcl-radius);
+  box-shadow: var(--rhcl-shadow-md);
+}
+
+.rhcl-portal__auth-title {
+  margin: 0 0 0.65rem;
+  font-family: var(--rhcl-font-heading);
+  font-size: clamp(1.4rem, 2.5vw, 1.85rem);
+  line-height: 1.25;
+}
+
+.rhcl-portal__auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1.35rem 0;
+}
+
+.rhcl-portal__auth-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.75rem 1rem;
+  padding: 1rem;
+  margin: 0 0 1.5rem;
+  background: var(--rhcl-surface-subtle);
+  border: 1px solid var(--rhcl-border-subtle);
+  border-radius: var(--rhcl-radius-sm);
+}
+
+.rhcl-portal__auth-meta dt {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--rhcl-text-muted);
+  margin: 0 0 0.2rem;
+}
+
+.rhcl-portal__auth-meta dd {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.rhcl-portal__auth-features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rhcl-border-subtle);
+}
+
+.rhcl-portal__auth-features h3 {
+  margin: 0 0 0.3rem;
+  font-size: 0.98rem;
+  color: var(--rhcl-text);
+}
+
+.rhcl-portal__auth-features p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--rhcl-text-muted);
+}
+
+/* --------------------------------------------------------------------------
+ * Responsive adjustments
+ * -------------------------------------------------------------------------- */
+@media (max-width: 64rem) {
+  .rhcl-portal__hero,
+  .rhcl-portal__hero--compact,
+  .rhcl-portal__detail-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .rhcl-portal__filter-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rhcl-portal__field--search {
+    grid-column: 1 / -1;
+  }
+
+  .rhcl-portal__panel--sticky {
+    position: static;
+  }
+}
+
+@media (max-width: 40rem) {
+  .rhcl-portal__filter-form,
+  .rhcl-portal__inline-form,
+  .rhcl-portal__grid,
+  .rhcl-portal__card-meta {
+    grid-template-columns: 1fr;
+  }
+
+  .rhcl-portal__hero,
+  .rhcl-portal__auth-card {
+    padding: 1.25rem;
+  }
+}

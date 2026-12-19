@@ -1,0 +1,6 @@
+rhcl_portal.catalog:
+  title: 'Developer Portal'
+  description: 'Browse public Red Hat Connectivity Link APIs and sign up for credentials.'
+  route_name: rhcl_portal.catalog
+  menu_name: main
+  weight: 30

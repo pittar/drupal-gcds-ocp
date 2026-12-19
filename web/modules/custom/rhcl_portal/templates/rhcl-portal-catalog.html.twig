@@ -1,0 +1,210 @@
+{#
+/**
+ * @file
+ * API Discovery Catalog page template (theme-agnostic).
+ */
+#}
+<div class="rhcl-portal" data-rhcl-catalog>
+  {% include '@rhcl_portal/_portal-chrome.html.twig' %}
+
+  <section class="rhcl-portal__hero" aria-labelledby="rhcl-catalog-heading">
+    <div class="rhcl-portal__hero-body">
+      <p class="rhcl-portal__eyebrow">{{ 'Red Hat Connectivity Link · External API Catalog'|t }}</p>
+      <h2 id="rhcl-catalog-heading" class="rhcl-portal__hero-title">
+        {{ 'Discover APIs, review rate-limit tiers, and request credentials'|t }}
+      </h2>
+      <p class="rhcl-portal__hero-lead">
+        {{ 'Browse published REST, gRPC, and MCP Gateway services exposed via OpenShift. Authenticate with Red Hat Build of Keycloak (RHBK 26) OAuth 2.0 or RHCL API Keys based on each API product policy.'|t }}
+      </p>
+    </div>
+
+    <dl class="rhcl-portal__stats" aria-label="{{ 'Catalog summary'|t }}">
+      <div class="rhcl-portal__stat">
+        <dt>{{ 'Published APIs'|t }}</dt>
+        <dd>{{ stats.total }}</dd>
+      </div>
+      <div class="rhcl-portal__stat">
+        <dt>{{ 'Production (GA)'|t }}</dt>
+        <dd>{{ stats.ga }}</dd>
+      </div>
+      <div class="rhcl-portal__stat">
+        <dt>{{ 'OAuth 2.0 / JWT'|t }}</dt>
+        <dd>{{ stats.oauth }}</dd>
+      </div>
+      <div class="rhcl-portal__stat">
+        <dt>{{ 'Instant Sandbox'|t }}</dt>
+        <dd>{{ stats.auto }}</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="rhcl-portal__filters" aria-label="{{ 'Filter APIs'|t }}">
+    <form class="rhcl-portal__filter-form ge-form-reset" data-rhcl-filter-form novalidate>
+      <div class="rhcl-portal__field rhcl-portal__field--search">
+        <label for="rhcl-search-input">{{ 'Search APIs'|t }}</label>
+        <input
+          id="rhcl-search-input"
+          type="search"
+          class="rhcl-portal__input"
+          placeholder="{{ 'Search by name, department, tag, or endpoint...'|t }}"
+          autocomplete="off"
+          data-rhcl-search
+        >
+      </div>
+
+      <div class="rhcl-portal__field">
+        <label for="rhcl-filter-category">{{ 'Category'|t }}</label>
+        <select id="rhcl-filter-category" class="rhcl-portal__select" data-rhcl-filter="category">
+          <option value="">{{ 'All categories'|t }}</option>
+          {% for category in categories %}
+            <option value="{{ category }}">{{ category }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="rhcl-portal__field">
+        <label for="rhcl-filter-auth">{{ 'Authentication'|t }}</label>
+        <select id="rhcl-filter-auth" class="rhcl-portal__select" data-rhcl-filter="auth">
+          <option value="">{{ 'All auth methods'|t }}</option>
+          {% for code, label in auth_types %}
+            <option value="{{ code }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="rhcl-portal__field">
+        <label for="rhcl-filter-lifecycle">{{ 'Lifecycle'|t }}</label>
+        <select id="rhcl-filter-lifecycle" class="rhcl-portal__select" data-rhcl-filter="lifecycle">
+          <option value="">{{ 'All stages'|t }}</option>
+          {% for stage in lifecycles %}
+            <option value="{{ stage }}">{{ stage }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="rhcl-portal__field">
+        <label for="rhcl-filter-protocol">{{ 'Protocol'|t }}</label>
+        <select id="rhcl-filter-protocol" class="rhcl-portal__select" data-rhcl-filter="protocol">
+          <option value="">{{ 'All protocols'|t }}</option>
+          {% for protocol in protocols %}
+            <option value="{{ protocol }}">{{ protocol }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="rhcl-portal__filter-actions">
+        <button type="button" class="rhcl-portal__btn rhcl-portal__btn--ghost" data-rhcl-reset-filters>
+          {{ 'Reset'|t }}
+        </button>
+      </div>
+    </form>
+
+    <div class="rhcl-portal__results-bar">
+      <p class="rhcl-portal__results-count" aria-live="polite" data-rhcl-results-count>
+        {{ 'Showing @count of @total published APIs'|t({'@count': apis|length, '@total': apis|length}) }}
+      </p>
+      <p class="rhcl-portal__results-hint">
+        {% if is_authenticated %}
+          {{ 'Signed in as:'|t }} <strong>{{ developer_user.name }}</strong> · <code>{{ developer_user.org_id }}</code>
+        {% else %}
+          {{ 'Public catalog · Sign in with Keycloak when ready to request credentials'|t }}
+        {% endif %}
+      </p>
+    </div>
+  </section>
+
+  <div class="rhcl-portal__grid" data-rhcl-api-grid>
+    {% for api in apis %}
+      {% set search_blob = [
+        api.name,
+        api.summary,
+        api.department,
+        api.category,
+        api.auth_label,
+        api.protocol,
+        api.lifecycle,
+        api.namespace,
+        api.tags|join(' '),
+        api.scopes|join(' ')
+      ]|join(' ')|lower %}
+      <article
+        class="rhcl-portal__card"
+        data-rhcl-card
+        data-category="{{ api.category }}"
+        data-auth="{{ api.auth_type }}"
+        data-lifecycle="{{ api.lifecycle }}"
+        data-protocol="{{ api.protocol }}"
+        data-search="{{ search_blob }}"
+      >
+        <div class="rhcl-portal__card-header">
+          <div class="rhcl-portal__pills">
+            <span class="rhcl-portal__pill rhcl-portal__pill--lifecycle-{{ api.lifecycle|lower }}">
+              {{ api.lifecycle }}
+            </span>
+            <span class="rhcl-portal__pill rhcl-portal__pill--protocol">
+              {{ api.protocol }}
+            </span>
+            <span class="rhcl-portal__version">{{ api.version }}</span>
+          </div>
+          <span class="rhcl-portal__category-tag">{{ api.category }}</span>
+        </div>
+
+        <h3 class="rhcl-portal__card-title">
+          <a href="{{ path('rhcl_portal.api_detail', {'slug': api.slug}) }}">
+            {{ api.name }}
+          </a>
+        </h3>
+        <p class="rhcl-portal__card-owner">
+          {{ api.department }} · <code>{{ api.namespace }}</code>
+        </p>
+        <p class="rhcl-portal__card-summary">{{ api.summary }}</p>
+
+        <dl class="rhcl-portal__card-meta">
+          <div>
+            <dt>{{ 'Auth'|t }}</dt>
+            <dd>
+              <span class="rhcl-portal__pill rhcl-portal__pill--auth-{{ api.auth_type }}">
+                {{ api.auth_label }}
+              </span>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ 'Approval'|t }}</dt>
+            <dd>{{ api.approval_mode }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'Tiers'|t }}</dt>
+            <dd>
+              {% for tier in api.tiers %}
+                {{ tier.name }}{% if not loop.last %}, {% endif %}
+              {% endfor %}
+            </dd>
+          </div>
+        </dl>
+
+        <div class="rhcl-portal__card-footer">
+          <a
+            href="{{ path('rhcl_portal.api_detail', {'slug': api.slug}) }}"
+            class="rhcl-portal__btn rhcl-portal__btn--primary"
+          >
+            {{ 'Explore & Docs'|t }}
+          </a>
+          <a
+            href="{{ path('rhcl_portal.api_detail', {'slug': api.slug}) }}#request-access"
+            class="rhcl-portal__btn rhcl-portal__btn--secondary"
+          >
+            {{ 'Request Access'|t }}
+          </a>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+
+  <div class="rhcl-portal__empty" data-rhcl-empty-state hidden>
+    <h3>{{ 'No matching APIs found'|t }}</h3>
+    <p>{{ 'Try clearing one or more filters or searching with broader keywords.'|t }}</p>
+    <button type="button" class="rhcl-portal__btn rhcl-portal__btn--primary" data-rhcl-reset-filters>
+      {{ 'Clear all filters'|t }}
+    </button>
+  </div>
+</div>

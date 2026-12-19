@@ -1,0 +1,403 @@
+{#
+/**
+ * @file
+ * API Product Detail, Documentation Preview, and Mock Sign-Up template.
+ */
+#}
+<div class="rhcl-portal" data-rhcl-api-detail>
+  {% include '@rhcl_portal/_portal-chrome.html.twig' %}
+
+  <div class="rhcl-portal__backbar">
+    <a href="{{ path('rhcl_portal.catalog') }}" class="rhcl-portal__back-link">
+      ← {{ 'Back to API Catalog'|t }}
+    </a>
+    <span class="rhcl-portal__crd-ref">
+      {{ 'RHCL APIProduct:'|t }} <code>{{ api.namespace }}/{{ api.crd_name }}</code>
+    </span>
+  </div>
+
+  <div class="rhcl-portal__detail-layout">
+    <div class="rhcl-portal__detail-main">
+      <section class="rhcl-portal__panel">
+        <div class="rhcl-portal__pills">
+          <span class="rhcl-portal__pill rhcl-portal__pill--lifecycle-{{ api.lifecycle|lower }}">
+            {{ api.lifecycle }}
+          </span>
+          <span class="rhcl-portal__pill rhcl-portal__pill--protocol">{{ api.protocol }}</span>
+          <span class="rhcl-portal__pill rhcl-portal__pill--auth-{{ api.auth_type }}">{{ api.auth_label }}</span>
+          <span class="rhcl-portal__version">{{ api.version }}</span>
+        </div>
+
+        <h2 class="rhcl-portal__section-title">{{ 'Overview'|t }}</h2>
+        <p class="rhcl-portal__lead-text">{{ api.summary }}</p>
+        <p>{{ api.description }}</p>
+
+        <div class="rhcl-portal__endpoint-box">
+          <div class="rhcl-portal__endpoint-label">{{ 'RHCL Gateway Base URL'|t }}</div>
+          <div class="rhcl-portal__copy-row">
+            <code class="rhcl-portal__code-inline" id="rhcl-gateway-url">{{ api.gateway_url }}</code>
+            <button type="button" class="rhcl-portal__btn rhcl-portal__btn--ghost rhcl-portal__btn--sm" data-rhcl-copy="{{ api.gateway_url }}">
+              {{ 'Copy'|t }}
+            </button>
+          </div>
+        </div>
+
+        <dl class="rhcl-portal__kv-grid">
+          <div>
+            <dt>{{ 'Owning Team'|t }}</dt>
+            <dd>{{ api.department }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'Support Contact'|t }}</dt>
+            <dd><a href="mailto:{{ api.contact }}">{{ api.contact }}</a></dd>
+          </div>
+          <div>
+            <dt>{{ 'Target SLA'|t }}</dt>
+            <dd>{{ api.sla }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'Last Synced'|t }}</dt>
+            <dd>{{ api.updated }} ({{ 'mocked'|t }})</dd>
+          </div>
+          <div>
+            <dt>{{ 'Required Scopes'|t }}</dt>
+            <dd>
+              {% for scope in api.scopes %}
+                <code class="rhcl-portal__scope-chip">{{ scope }}</code>
+              {% endfor %}
+            </dd>
+          </div>
+          <div>
+            <dt>{{ 'Policy Enforcement'|t }}</dt>
+            <dd>{{ api.auth_detail }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="rhcl-portal__panel" aria-labelledby="rhcl-tiers-heading">
+        <h2 id="rhcl-tiers-heading" class="rhcl-portal__section-title">{{ 'Usage Tiers & Rate Limits'|t }}</h2>
+        <p class="rhcl-portal__muted">
+          {{ 'Enforced by RHCL 1.5 Limitador RateLimitPolicy using JWT api_plan claims or APIKey tier metadata.'|t }}
+        </p>
+
+        <div class="rhcl-portal__table-wrap">
+          <table class="rhcl-portal__table">
+            <thead>
+              <tr>
+                <th scope="col">{{ 'Tier'|t }}</th>
+                <th scope="col">{{ 'Quota'|t }}</th>
+                <th scope="col">{{ 'Approval'|t }}</th>
+                <th scope="col">{{ 'Intended Use'|t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for tier in api.tiers %}
+                <tr>
+                  <td><strong>{{ tier.name }}</strong></td>
+                  <td><code>{{ tier.rate }}</code></td>
+                  <td>
+                    <span class="rhcl-portal__pill {% if tier.approval == 'Automatic' %}rhcl-portal__pill--success{% else %}rhcl-portal__pill--warning{% endif %}">
+                      {{ tier.approval_label }}
+                    </span>
+                  </td>
+                  <td>{{ tier.notes }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="rhcl-portal__panel" aria-labelledby="rhcl-endpoints-heading">
+        <div class="rhcl-portal__panel-head">
+          <div>
+            <h2 id="rhcl-endpoints-heading" class="rhcl-portal__section-title">{{ 'Operations & OpenAPI Preview'|t }}</h2>
+            <p class="rhcl-portal__muted">
+              {{ 'Interactive Swagger UI (drupal/swagger_ui_formatter) will render the live OpenAPI 3.x spec here once connected to the Bridge.'|t }}
+            </p>
+          </div>
+          <span class="rhcl-portal__pill rhcl-portal__pill--neutral">{{ 'OpenAPI 3.1 (Mock)'|t }}</span>
+        </div>
+
+        <div class="rhcl-portal__table-wrap">
+          <table class="rhcl-portal__table">
+            <thead>
+              <tr>
+                <th scope="col">{{ 'Method'|t }}</th>
+                <th scope="col">{{ 'Path / Operation'|t }}</th>
+                <th scope="col">{{ 'Description'|t }}</th>
+                <th scope="col">{{ 'Scope'|t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for ep in api.endpoints %}
+                <tr>
+                  <td>
+                    <span class="rhcl-portal__method rhcl-portal__method--{{ ep.method|lower }}">
+                      {{ ep.method }}
+                    </span>
+                  </td>
+                  <td><code>{{ ep.path }}</code></td>
+                  <td>{{ ep.summary }}</td>
+                  <td><code class="rhcl-portal__scope-chip">{{ ep.scope }}</code></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="rhcl-portal__panel" aria-labelledby="rhcl-quickstart-heading" data-rhcl-tabs>
+        <h2 id="rhcl-quickstart-heading" class="rhcl-portal__section-title">{{ 'Quickstart Examples'|t }}</h2>
+
+        <div class="rhcl-portal__tablist" role="tablist" aria-label="{{ 'Code snippet language'|t }}">
+          <button type="button" role="tab" aria-selected="true" class="rhcl-portal__tab is-active" data-rhcl-tab="curl">cURL</button>
+          <button type="button" role="tab" aria-selected="false" class="rhcl-portal__tab" data-rhcl-tab="python">Python</button>
+          <button type="button" role="tab" aria-selected="false" class="rhcl-portal__tab" data-rhcl-tab="js">JavaScript</button>
+        </div>
+
+        {% set first_ep = api.endpoints|first %}
+        {% if api.auth_type == 'oauth2' %}
+          {% set snippet_curl -%}
+# 1. Exchange client credentials at RHBK 26 for a short-lived JWT
+TOKEN=$(curl -s -X POST "{{ api.token_url }}" \
+  -d "grant_type=client_credentials" \
+  -d "client_id=<YOUR_CLIENT_ID>" \
+  -d "client_secret=<YOUR_CLIENT_SECRET>" \
+  -d "scope={{ api.scopes|join(' ') }}" | jq -r .access_token)
+
+# 2. Call the RHCL 1.5 Gateway with the Bearer token
+curl -H "Authorization: Bearer $TOKEN" \
+  "{{ api.gateway_url }}{{ first_ep.path }}"
+          {%- endset %}
+          {% set snippet_python -%}
+import requests
+
+token_resp = requests.post(
+    "{{ api.token_url }}",
+    data={
+        "grant_type": "client_credentials",
+        "client_id": "<YOUR_CLIENT_ID>",
+        "client_secret": "<YOUR_CLIENT_SECRET>",
+        "scope": "{{ api.scopes|join(' ') }}",
+    },
+    timeout=10,
+)
+token = token_resp.json()["access_token"]
+
+api_resp = requests.get(
+    "{{ api.gateway_url }}{{ first_ep.path }}",
+    headers={"Authorization": f"Bearer {token}"},
+    timeout=10,
+)
+print(api_resp.status_code, api_resp.json())
+          {%- endset %}
+          {% set snippet_js -%}
+const tokenResp = await fetch("{{ api.token_url }}", {
+  method: "POST",
+  headers: { "Content-Type": "application/x-www-form-urlencoded" },
+  body: new URLSearchParams({
+    grant_type: "client_credentials",
+    client_id: "<YOUR_CLIENT_ID>",
+    client_secret: "<YOUR_CLIENT_SECRET>",
+    scope: "{{ api.scopes|join(' ') }}",
+  }),
+});
+const { access_token } = await tokenResp.json();
+
+const apiResp = await fetch("{{ api.gateway_url }}{{ first_ep.path }}", {
+  headers: { Authorization: `Bearer ${access_token}` },
+});
+console.log(await apiResp.json());
+          {%- endset %}
+        {% else %}
+          {% set snippet_curl -%}
+# Call the RHCL 1.5 Gateway with your APIKey credential
+curl -H "Authorization: APIKEY <YOUR_API_KEY>" \
+  "{{ api.gateway_url }}{{ first_ep.path }}"
+          {%- endset %}
+          {% set snippet_python -%}
+import requests
+
+resp = requests.get(
+    "{{ api.gateway_url }}{{ first_ep.path }}",
+    headers={"Authorization": "APIKEY <YOUR_API_KEY>"},
+    timeout=10,
+)
+print(resp.status_code, resp.json())
+          {%- endset %}
+          {% set snippet_js -%}
+const resp = await fetch("{{ api.gateway_url }}{{ first_ep.path }}", {
+  headers: { Authorization: "APIKEY <YOUR_API_KEY>" },
+});
+console.log(await resp.json());
+          {%- endset %}
+        {% endif %}
+
+        <div class="rhcl-portal__code-panel" role="tabpanel" data-rhcl-tab-panel="curl">
+          <div class="rhcl-portal__code-actions">
+            <button type="button" class="rhcl-portal__btn rhcl-portal__btn--ghost rhcl-portal__btn--sm" data-rhcl-copy="{{ snippet_curl }}">
+              {{ 'Copy snippet'|t }}
+            </button>
+          </div>
+          <pre class="rhcl-portal__pre"><code>{{ snippet_curl }}</code></pre>
+        </div>
+
+        <div class="rhcl-portal__code-panel" role="tabpanel" data-rhcl-tab-panel="python" hidden>
+          <div class="rhcl-portal__code-actions">
+            <button type="button" class="rhcl-portal__btn rhcl-portal__btn--ghost rhcl-portal__btn--sm" data-rhcl-copy="{{ snippet_python }}">
+              {{ 'Copy snippet'|t }}
+            </button>
+          </div>
+          <pre class="rhcl-portal__pre"><code>{{ snippet_python }}</code></pre>
+        </div>
+
+        <div class="rhcl-portal__code-panel" role="tabpanel" data-rhcl-tab-panel="js" hidden>
+          <div class="rhcl-portal__code-actions">
+            <button type="button" class="rhcl-portal__btn rhcl-portal__btn--ghost rhcl-portal__btn--sm" data-rhcl-copy="{{ snippet_js }}">
+              {{ 'Copy snippet'|t }}
+            </button>
+          </div>
+          <pre class="rhcl-portal__pre"><code>{{ snippet_js }}</code></pre>
+        </div>
+      </section>
+    </div>
+
+    <aside class="rhcl-portal__detail-sidebar" id="request-access" aria-labelledby="rhcl-subscribe-heading">
+      <div class="rhcl-portal__panel rhcl-portal__panel--sticky">
+        <h2 id="rhcl-subscribe-heading" class="rhcl-portal__section-title">{{ 'Request API Access'|t }}</h2>
+
+        {% if not is_authenticated %}
+          <div class="rhcl-portal__login-prompt">
+            <p class="rhcl-portal__login-prompt-badge">
+              <span class="rhcl-portal__pill rhcl-portal__pill--auth-oauth2">{{ 'Keycloak Sign-In Required'|t }}</span>
+            </p>
+            <p>
+              {{ 'Anyone can browse this API and review documentation. To subscribe an application and receive @auth credentials, sign in with your Keycloak account.'|t({'@auth': api.auth_label}) }}
+            </p>
+            <ul class="rhcl-portal__prompt-list">
+              <li>{{ 'Register apps under your developer account or organization'|t }}</li>
+              <li>{{ 'Instant sandbox access on Automatic tiers'|t }}</li>
+              <li>{{ 'Track manual approvals & rotate secrets anytime'|t }}</li>
+            </ul>
+            <div class="rhcl-portal__prompt-actions">
+              <a
+                href="{{ oidc_configured ? path('rhcl_portal.login', {}, {'query': {'return': current_path}}) : path('rhcl_portal.sign_in', {}, {'query': {'return': current_path}}) }}"
+                class="rhcl-portal__btn rhcl-portal__btn--primary rhcl-portal__btn--full"
+              >
+                {{ 'Sign in with Keycloak'|t }}
+              </a>
+              {% if not oidc_configured %}
+                <a
+                  href="{{ path('user.login', {}, {'query': {'destination': current_path}}) }}"
+                  class="rhcl-portal__btn rhcl-portal__btn--ghost rhcl-portal__btn--full"
+                >
+                  {{ 'Local Drupal Sign-In'|t }}
+                </a>
+              {% endif %}
+            </div>
+          </div>
+        {% else %}
+          <p class="rhcl-portal__muted">
+            {{ 'Requesting access as'|t }} <strong>{{ developer_user.name }}</strong>
+            ({{ developer_user.organization }}).
+          </p>
+
+          <form
+            class="rhcl-portal__stack-form ge-form-reset"
+            data-rhcl-subscribe-form
+            data-api-name="{{ api.name }}"
+            data-api-slug="{{ api.slug }}"
+            data-auth-type="{{ api.auth_type }}"
+            data-gateway-url="{{ api.gateway_url }}"
+          >
+            <div class="rhcl-portal__field">
+              <label for="rhcl-sub-app">{{ 'Application'|t }}</label>
+              <select id="rhcl-sub-app" class="rhcl-portal__select" name="app" required>
+                {% for app in apps %}
+                  <option value="{{ app.name }}">{{ app.name }} ({{ app.environment }})</option>
+                {% endfor %}
+                <option value="__new__">+ {{ 'Register a new application...'|t }}</option>
+              </select>
+            </div>
+
+            <div class="rhcl-portal__field" data-rhcl-new-app-wrap hidden>
+              <label for="rhcl-sub-new-app">{{ 'New application name'|t }}</label>
+              <input
+                id="rhcl-sub-new-app"
+                type="text"
+                class="rhcl-portal__input"
+                name="new_app"
+                placeholder="{{ 'e.g., Partner Case Sync Service'|t }}"
+              >
+            </div>
+
+            <div class="rhcl-portal__field">
+              <label for="rhcl-sub-tier">{{ 'Usage Tier'|t }}</label>
+              <select id="rhcl-sub-tier" class="rhcl-portal__select" name="tier" required data-rhcl-tier-select>
+                {% for tier in api.tiers %}
+                  <option
+                    value="{{ tier.code }}"
+                    data-tier-name="{{ tier.name }}"
+                    data-tier-rate="{{ tier.rate }}"
+                    data-tier-approval="{{ tier.approval }}"
+                  >
+                    {{ tier.name }} — {{ tier.rate }} ({{ tier.approval_label }})
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="rhcl-portal__field">
+              <label for="rhcl-sub-notes">{{ 'Intended use / justification'|t }}</label>
+              <textarea
+                id="rhcl-sub-notes"
+                class="rhcl-portal__textarea"
+                name="notes"
+                rows="3"
+                placeholder="{{ 'Briefly describe your integration and expected traffic (required for manual review tiers).'|t }}"
+              ></textarea>
+            </div>
+
+            <button type="submit" class="rhcl-portal__btn rhcl-portal__btn--primary rhcl-portal__btn--full">
+              {{ 'Submit Access Request (Mock)'|t }}
+            </button>
+          </form>
+
+          <div class="rhcl-portal__callout rhcl-portal__callout--success" data-rhcl-subscribe-auto hidden role="status" aria-live="polite">
+            <h3>{{ 'Sandbox Access Provisioned (Mock)'|t }}</h3>
+            <p data-rhcl-sub-summary></p>
+            <p class="rhcl-portal__callout-warn">
+              <strong>{{ 'One-time credential reveal:'|t }}</strong>
+              {{ 'Per portal.md, secrets are never stored in Drupal MariaDB. Copy this now.'|t }}
+            </p>
+            <div class="rhcl-portal__secret-box">
+              <div>
+                <span class="rhcl-portal__secret-label" data-rhcl-cred-id-label>{{ 'Client ID'|t }}</span>
+                <code data-rhcl-cred-id></code>
+              </div>
+              <div>
+                <span class="rhcl-portal__secret-label" data-rhcl-cred-secret-label>{{ 'One-Time Secret'|t }}</span>
+                <code data-rhcl-cred-secret></code>
+              </div>
+            </div>
+            <a href="{{ path('rhcl_portal.my_apps') }}" class="rhcl-portal__btn rhcl-portal__btn--secondary rhcl-portal__btn--sm">
+              {{ 'View in My Applications'|t }}
+            </a>
+          </div>
+
+          <div class="rhcl-portal__callout rhcl-portal__callout--info" data-rhcl-subscribe-manual hidden role="status" aria-live="polite">
+            <h3>{{ 'Submitted for API Owner Approval (Mock)'|t }}</h3>
+            <p data-rhcl-sub-manual-summary></p>
+            <p class="rhcl-portal__muted">
+              {{ 'In production, GC Notify emails the API owner and the Provisioning Bridge will issue credentials upon approval.'|t }}
+            </p>
+            <a href="{{ path('rhcl_portal.my_apps') }}" class="rhcl-portal__btn rhcl-portal__btn--secondary rhcl-portal__btn--sm">
+              {{ 'Track in My Applications'|t }}
+            </a>
+          </div>
+        {% endif %}
+      </div>
+    </aside>
+  </div>
+</div>

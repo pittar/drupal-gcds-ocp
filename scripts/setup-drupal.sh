@@ -80,33 +80,10 @@ else
     ./vendor/bin/drush recipe core/recipes/page_content_type
   fi
 
-  # Ensure front page points to a valid published node on fresh installs
-  ./vendor/bin/drush php:eval '
-    $front = \Drupal::config("system.site")->get("page.front");
-    $needs_node = TRUE;
-    if (preg_match("#^/node/(\d+)$#", (string) $front, $m)) {
-      if (\Drupal\node\Entity\Node::load((int) $m[1])) {
-        $needs_node = FALSE;
-      }
-    }
-    if ($needs_node) {
-      $node = \Drupal\node\Entity\Node::create([
-        "type" => "page",
-        "title" => "Welcome to Drupal with GCDS",
-        "body" => [
-          "value" => "<p>This Drupal 11 site is running on OpenShift Dev Spaces with the <strong>Government of Canada Design System (GCDS)</strong> theme and MariaDB 10.11.</p><p>Sign in at <a href=\"/user/login\">/user/login</a> to configure GCDS theme settings, manage content, and build out your site.</p>",
-          "format" => "basic_html",
-        ],
-        "status" => 1,
-        "uid" => 1,
-      ]);
-      $node->save();
-      \Drupal::configFactory()->getEditable("system.site")
-        ->set("page.front", "/node/" . $node->id())
-        ->save();
-      echo "Created welcome front page at /node/" . $node->id() . "\n";
-    }
-  '
+  # Seed public Home, About, and Projects pages & menu links on fresh installs
+  if [[ -f scripts/seed-site-pages.php ]]; then
+    ./vendor/bin/drush php:script scripts/seed-site-pages.php
+  fi
 
   ./vendor/bin/drush cache:rebuild
 fi

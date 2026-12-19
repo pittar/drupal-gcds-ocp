@@ -1,0 +1,158 @@
+{#
+/**
+ * @file
+ * My Applications dashboard template (theme-agnostic, mocked data).
+ */
+#}
+<div class="rhcl-portal" data-rhcl-my-apps>
+  {% include '@rhcl_portal/_portal-chrome.html.twig' %}
+
+  <section class="rhcl-portal__hero rhcl-portal__hero--compact">
+    <div class="rhcl-portal__hero-body">
+      <p class="rhcl-portal__eyebrow">{{ developer_user.idp }}</p>
+      <h2 class="rhcl-portal__hero-title">{{ developer_user.organization }}</h2>
+      <p class="rhcl-portal__hero-lead">
+        {{ 'Signed in as'|t }} <strong>{{ developer_user.name }}</strong>
+        {% if developer_user.email %}({{ developer_user.email }}){% endif %} ·
+        {{ 'Workspace ID:'|t }} <code>{{ developer_user.org_id }}</code>.
+        {{ 'Client secrets and API keys are issued once by the Provisioning Bridge and are never stored in Drupal.'|t }}
+      </p>
+    </div>
+    <div class="rhcl-portal__hero-cta">
+      <button type="button" class="rhcl-portal__btn rhcl-portal__btn--primary" data-rhcl-toggle-create-app>
+        + {{ 'Register Application (Mock)'|t }}
+      </button>
+    </div>
+  </section>
+
+  <section class="rhcl-portal__panel" data-rhcl-create-app-panel hidden aria-labelledby="rhcl-create-app-heading">
+    <h2 id="rhcl-create-app-heading" class="rhcl-portal__section-title">{{ 'Register a New Application (Mock)'|t }}</h2>
+    <form class="rhcl-portal__inline-form ge-form-reset" data-rhcl-create-app-form>
+      <div class="rhcl-portal__field">
+        <label for="rhcl-new-app-name">{{ 'Application name'|t }}</label>
+        <input id="rhcl-new-app-name" type="text" class="rhcl-portal__input" required placeholder="{{ 'e.g., Partner Payroll Integration'|t }}">
+      </div>
+      <div class="rhcl-portal__field">
+        <label for="rhcl-new-app-env">{{ 'Environment'|t }}</label>
+        <select id="rhcl-new-app-env" class="rhcl-portal__select">
+          <option value="Sandbox">{{ 'Sandbox'|t }}</option>
+          <option value="Production">{{ 'Production'|t }}</option>
+        </select>
+      </div>
+      <div class="rhcl-portal__field">
+        <label for="rhcl-new-app-auth">{{ 'Auth Model'|t }}</label>
+        <select id="rhcl-new-app-auth" class="rhcl-portal__select">
+          <option value="OAuth 2.0 / JWT">{{ 'OAuth 2.0 / JWT (RHBK 26)'|t }}</option>
+          <option value="API Key">{{ 'API Key (RHCL CRD)'|t }}</option>
+        </select>
+      </div>
+      <div class="rhcl-portal__field rhcl-portal__field--wide">
+        <label for="rhcl-new-app-desc">{{ 'Description'|t }}</label>
+        <input id="rhcl-new-app-desc" type="text" class="rhcl-portal__input" placeholder="{{ 'Short summary of what this application integrates with'|t }}">
+      </div>
+      <div class="rhcl-portal__form-buttons">
+        <button type="submit" class="rhcl-portal__btn rhcl-portal__btn--primary">{{ 'Create Application (Mock)'|t }}</button>
+        <button type="button" class="rhcl-portal__btn rhcl-portal__btn--ghost" data-rhcl-toggle-create-app>{{ 'Cancel'|t }}</button>
+      </div>
+    </form>
+  </section>
+
+  <div class="rhcl-portal__callout rhcl-portal__callout--success" data-rhcl-app-feedback hidden role="status" aria-live="polite">
+    <div class="rhcl-portal__callout-head">
+      <h3 data-rhcl-app-feedback-title></h3>
+      <button type="button" class="rhcl-portal__btn rhcl-portal__btn--ghost rhcl-portal__btn--sm" data-rhcl-dismiss-feedback>
+        {{ 'Dismiss'|t }}
+      </button>
+    </div>
+    <p data-rhcl-app-feedback-body></p>
+    <div class="rhcl-portal__secret-box" data-rhcl-app-secret-wrap hidden>
+      <div>
+        <span class="rhcl-portal__secret-label">{{ 'New One-Time Secret (never stored in Drupal)'|t }}</span>
+        <code data-rhcl-app-secret-val></code>
+      </div>
+    </div>
+  </div>
+
+  <div class="rhcl-portal__app-list" data-rhcl-app-list>
+    {% for app in apps %}
+      <article class="rhcl-portal__panel rhcl-portal__app-card">
+        <div class="rhcl-portal__app-header">
+          <div>
+            <div class="rhcl-portal__pills">
+              <span class="rhcl-portal__pill rhcl-portal__pill--success">{{ app.status }}</span>
+              <span class="rhcl-portal__pill rhcl-portal__pill--protocol">{{ app.environment }}</span>
+              <span class="rhcl-portal__pill rhcl-portal__pill--auth-{{ app.auth_type }}">{{ app.auth_label }}</span>
+            </div>
+            <h3 class="rhcl-portal__app-title">{{ app.name }}</h3>
+            <p class="rhcl-portal__muted">{{ app.description }}</p>
+          </div>
+          <div class="rhcl-portal__app-actions">
+            <button
+              type="button"
+              class="rhcl-portal__btn rhcl-portal__btn--secondary rhcl-portal__btn--sm"
+              data-rhcl-rotate-secret
+              data-app-name="{{ app.name }}"
+              data-client-id="{{ app.client_id }}"
+            >
+              {{ 'Rotate Secret (Mock)'|t }}
+            </button>
+            <a href="{{ path('rhcl_portal.catalog') }}" class="rhcl-portal__btn rhcl-portal__btn--ghost rhcl-portal__btn--sm">
+              + {{ 'Add API'|t }}
+            </a>
+          </div>
+        </div>
+
+        <div class="rhcl-portal__cred-strip">
+          <div>
+            <span class="rhcl-portal__secret-label">{{ app.auth_type == 'oauth2' ? 'Keycloak Client ID'|t : 'API Key Reference'|t }}</span>
+            <code>{{ app.client_id }}</code>
+          </div>
+          <div>
+            <span class="rhcl-portal__secret-label">{{ 'Created'|t }}</span>
+            <span>{{ app.created }}</span>
+          </div>
+          <div>
+            <span class="rhcl-portal__secret-label">{{ 'Secret Storage'|t }}</span>
+            <span>{{ 'Shown once on creation/rotation only'|t }}</span>
+          </div>
+        </div>
+
+        <div class="rhcl-portal__table-wrap">
+          <table class="rhcl-portal__table">
+            <thead>
+              <tr>
+                <th scope="col">{{ 'Subscribed API'|t }}</th>
+                <th scope="col">{{ 'Tier'|t }}</th>
+                <th scope="col">{{ 'Rate Limit'|t }}</th>
+                <th scope="col">{{ 'Status'|t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for sub in app.subscriptions %}
+                {% set api_info = apis_by_slug[sub.api_slug]|default(null) %}
+                <tr>
+                  <td>
+                    {% if api_info %}
+                      <a href="{{ path('rhcl_portal.api_detail', {'slug': sub.api_slug}) }}">
+                        <strong>{{ api_info.name }}</strong>
+                      </a>
+                    {% else %}
+                      <code>{{ sub.api_slug }}</code>
+                    {% endif %}
+                  </td>
+                  <td>{{ sub.tier }}</td>
+                  <td><code>{{ sub.rate }}</code></td>
+                  <td>
+                    <span class="rhcl-portal__pill {% if sub.status == 'Approved' %}rhcl-portal__pill--success{% else %}rhcl-portal__pill--warning{% endif %}">
+                      {{ sub.status }}
+                    </span>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+</div>

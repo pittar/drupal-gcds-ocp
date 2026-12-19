@@ -959,6 +959,43 @@ else {
   ];
 }
 
+// Keycloak (RHBK 26) OpenID Connect configuration via environment variables.
+// Keeps client secrets out of Git and Drupal's exported config/sync/.
+// Provide KEYCLOAK_BASE_URL + KEYCLOAK_REALM (or explicit KEYCLOAK_*_ENDPOINT
+// vars) along with KEYCLOAK_CLIENT_ID and KEYCLOAK_CLIENT_SECRET.
+$kc_base_url = rtrim((string) getenv('KEYCLOAK_BASE_URL'), '/');
+$kc_realm = trim((string) getenv('KEYCLOAK_REALM'), '/');
+$kc_client_id = (string) getenv('KEYCLOAK_CLIENT_ID');
+$kc_client_secret = (string) getenv('KEYCLOAK_CLIENT_SECRET');
+$kc_oidc_base = ($kc_base_url !== '' && $kc_realm !== '')
+  ? $kc_base_url . '/realms/' . rawurlencode($kc_realm) . '/protocol/openid-connect'
+  : '';
+
+$kc_auth_ep = (string) (getenv('KEYCLOAK_AUTHORIZATION_ENDPOINT') ?: ($kc_oidc_base ? $kc_oidc_base . '/auth' : ''));
+$kc_token_ep = (string) (getenv('KEYCLOAK_TOKEN_ENDPOINT') ?: ($kc_oidc_base ? $kc_oidc_base . '/token' : ''));
+$kc_userinfo_ep = (string) (getenv('KEYCLOAK_USERINFO_ENDPOINT') ?: ($kc_oidc_base ? $kc_oidc_base . '/userinfo' : ''));
+
+if ($kc_client_id !== '' && $kc_auth_ep !== '' && $kc_token_ep !== '' && $kc_userinfo_ep !== '') {
+  $config['openid_connect.settings.generic']['enabled'] = getenv('KEYCLOAK_ENABLED') !== '0';
+  $config['openid_connect.settings.generic']['settings']['client_id'] = $kc_client_id;
+  if ($kc_client_secret !== '') {
+    $config['openid_connect.settings.generic']['settings']['client_secret'] = $kc_client_secret;
+  }
+  $config['openid_connect.settings.generic']['settings']['authorization_endpoint'] = $kc_auth_ep;
+  $config['openid_connect.settings.generic']['settings']['token_endpoint'] = $kc_token_ep;
+  $config['openid_connect.settings.generic']['settings']['userinfo_endpoint'] = $kc_userinfo_ep;
+  // Default to standard SSO without forcing re-prompt on every visit.
+  $kc_prompt = getenv('KEYCLOAK_PROMPT');
+  $config['openid_connect.settings.generic']['settings']['prompt'] = ($kc_prompt !== FALSE && $kc_prompt !== '')
+    ? [$kc_prompt => $kc_prompt]
+    : [];
+}
+
+// Optional: allow dev/self-signed OpenShift cluster TLS certs when explicitly opted in.
+if (getenv('KEYCLOAK_TLS_VERIFY') === '0') {
+  $settings['http_client_config']['verify'] = FALSE;
+}
+
 // Load local development override configuration, if available.
 if (file_exists($app_root . '/' . $site_path . '/settings.local.php')) {
   include $app_root . '/' . $site_path . '/settings.local.php';
