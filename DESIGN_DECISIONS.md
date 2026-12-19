@@ -22,6 +22,7 @@ This is a **living document** recording the key architectural, technology, secur
 | [ADR-007](#adr-007-hybrid-api-access-model-oauth-20-first-with-zero-secrets-in-drupal-db) | Hybrid API Access Model (OAuth 2.0 First) & Zero Secrets in Drupal DB | Accepted | 2026-12-19 |
 | [ADR-008](#adr-008-portal-provisioning-bridge-boundary--apicatalogproviderinterface-seam) | Portal Provisioning Bridge Boundary & `ApiCatalogProviderInterface` Seam | Accepted | 2026-12-19 |
 | [ADR-009](#adr-009-configuration-as-code-configsync--idempotent-workspace-scripts) | Configuration-as-Code (`config/sync/`) & Idempotent Workspace Scripts | Accepted | 2026-12-19 |
+| [ADR-010](#adr-010-secret-management-via-external-secrets-operator-eso-as-environment-variables) | Secret Management via External Secrets Operator (ESO) as Env Vars | Accepted | 2026-12-19 |
 
 ---
 
@@ -85,7 +86,7 @@ This is a **living document** recording the key architectural, technology, secur
 - **Decision**:
   - Use the stable **`drupal/openid_connect:^1.7`** (`1.7.0`, Drupal 11 compatible) generic OIDC client rather than the `3.0@alpha` branch + `drupal/keycloak` for now, keeping the dependency footprint stable and minimal.
   - Relabel the generic client to **"Keycloak"** via `rhcl_portal_openid_connect_client_info_alter()`, enable auto-provisioning of Drupal accounts on first login (`override_registration_settings: true`, `connect_existing_users: true`), and capture Keycloak profile/organization claims into Drupal's `user.data` via `rhcl_portal_openid_connect_post_authorize()`.
-  - Inject Keycloak endpoints, Client ID, and Client Secret via environment variables in `web/sites/default/settings.php` (`KEYCLOAK_BASE_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET`) for OpenShift Secrets, or via git-ignored `web/sites/default/settings.local.php` for local Dev Spaces development.
+  - Inject Keycloak endpoints, Client ID, and Client Secret via environment variables in `web/sites/default/settings.php` (`KEYCLOAK_BASE_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET`), supplied by External Secrets Operator (see [ADR-010](#adr-010-secret-management-via-external-secrets-operator-eso-as-environment-variables)). Git-ignored `web/sites/default/settings.local.php` is used only as a temporary local fallback when ESO env vars are not yet mounted.
 - **Alternatives Considered**:
   - *`drupal/openid_connect:^3.0@alpha` + `drupal/keycloak:^2.2`*: Offers built-in Keycloak single sign-out, group-to-role sync, and EN/FR locale sync, but depends on an alpha release of `openid_connect` 3.x.
   - *Storing client secret in Drupal DB / `config/sync/`*: Unacceptable security risk for version-controlled config.
@@ -139,6 +140,30 @@ This is a **living document** recording the key architectural, technology, secur
   - Track Drupal configuration in `config/sync/` (`drush config:export`), ignore Composer-managed `vendor/`, `web/core/`, `web/modules/contrib/`, `web/themes/contrib/`, and `settings.local.php` in `.gitignore`.
   - Maintain idempotent scripts (`scripts/setup-drupal.sh`, `scripts/seed-site-pages.php`, `scripts/start-server.sh`, `scripts/stop-server.sh`) so fresh workspaces bootstrap cleanly without manual click-ops.
 - **Consequences**: Repeatable environments across Dev Spaces and OpenShift deployments.
+
+---
+
+## ADR-010: Secret Management via External Secrets Operator (ESO) as Env Vars
+
+- **Status**: Accepted (2026-12-19)
+- **Context**: Sensitive configuration (database credentials, `DRUPAL_HASH_SALT`, Keycloak OIDC client secret, and future Provisioning Bridge / GC Notify credentials) must never be committed to Git, stored in `config/sync/`, or manually duplicated across workspaces and clusters.
+- **Decision**:
+  - Use **External Secrets Operator (ESO)** (`ExternalSecret` -> Kubernetes `Secret`) as the standard mechanism to inject runtime secrets as **environment variables** in **both OpenShift Dev Spaces and OpenShift production** environments.
+  - All secret-backed Drupal settings must be readable via `getenv()` in `web/sites/default/settings.php` (matching `server/php-fpm.conf`'s `clear_env = no` so Apache/PHP-FPM workers inherit container environment variables):
+    - **Database**: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`
+    - **Drupal Core**: `DRUPAL_HASH_SALT`, `DRUPAL_TRUSTED_HOSTS`
+    - **Keycloak OIDC**: `KEYCLOAK_BASE_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` (optional `KEYCLOAK_TLS_VERIFY`)
+    - **Future Phase 2+ Integrations**: `RHCL_BRIDGE_URL`, `RHCL_BRIDGE_CLIENT_ID` / `RHCL_BRIDGE_CLIENT_SECRET` (or `RHCL_BRIDGE_TOKEN`), `GCNOTIFY_API_KEY`
+  - **OpenShift Dev Spaces**: Sync the `ExternalSecret` into a `Secret` in the user's Dev Spaces namespace labeled with `controller.devfile.io/mount-to-devworkspace: "true"` and `controller.devfile.io/mount-as: env` so every workspace automatically receives the env vars without needing `settings.local.php`.
+  - **OpenShift Production**: Consume the ESO-managed `Secret` in the Drupal `Deployment` via `envFrom[].secretRef` (or explicit `env[].valueFrom.secretKeyRef`).
+  - Keep `web/sites/default/settings.local.php` (git-ignored) strictly as an optional local developer fallback and remove it once ESO env-var injection is active in Dev Spaces.
+- **Alternatives Considered**:
+  - *Manual `settings.local.php` files per workspace*: Easy to lose when workspaces are recreated and drifts from production deployment mechanics.
+  - *Storing secrets in Drupal's database / `config/sync/`*: Risks accidental Git leakage and complicates rotation.
+  - *Mounted secret files (`drupal/key` file provider)*: Viable alternative, but environment variables via ESO work uniformly across Dev Spaces (`mount-as: env`), `settings.php`, PHP-FPM, and OpenShift `Deployment`s with zero extra Drupal modules required.
+- **Consequences**:
+  - Any new integration added to this repository (e.g., Portal Provisioning Bridge, GC Notify, Redis/S3) **must** read its secrets from environment variables wired in `settings.php` so ESO can manage them consistently across Dev Spaces and production.
+  - Because `settings.local.php` is included at the bottom of `settings.php`, remove local `settings.local.php` overrides once ESO env vars are mounted in Dev Spaces so `settings.local.php` does not accidentally shadow ESO-injected values.
 
 ---
 
