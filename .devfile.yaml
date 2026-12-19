@@ -10,6 +10,7 @@ components:
       endpoints:
         - name: http-drupal
           targetPort: 8080
+          protocol: https
           exposure: public
       env:
         - name: PATH
