@@ -1,4 +1,8 @@
 services:
+  logger.channel.rhcl_portal:
+    parent: logger.channel_base
+    arguments: ['rhcl_portal']
+
   rhcl_portal.catalog_provider:
-    class: Drupal\rhcl_portal\Catalog\MockApiCatalogProvider
-    arguments: []
+    class: Drupal\rhcl_portal\Catalog\BridgeApiCatalogProvider
+    arguments: ['@http_client', '@logger.channel.rhcl_portal']

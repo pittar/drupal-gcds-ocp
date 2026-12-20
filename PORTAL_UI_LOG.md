@@ -146,6 +146,21 @@ To give this Drupal + GCDS site a proper public home page alongside the Develope
   - Connected `web/sites/default/settings.local.php` (git-ignored, `chmod 0600`) to `https://keycloak.apps.prime.pitt.ca` realm `homelab` (client `drupal`, publicly trusted TLS cert).
   - Verified OIDC discovery (`/.well-known/openid-configuration`), `GET /developer-portal/login` -> `HTTP 302` redirect to Keycloak, and live Keycloak response `HTTP 200` (`<title>Sign in to homelab</title>`) accepting `redirect_uri=https://admin-drupal-gcds-http-drupal.apps.prime.pitt.ca/openid-connect/generic`.
 
+### Revision 4 (Phase 2A — Live Quarkus `portalapi` Bridge & vLLM Model Support, 2026-12-20)
+- Built Slices 1 & 2 of the Quarkus Portal Provisioning Bridge in `/projects/portalapi` (dev mode on port `8081`, 11/11 tests passing):
+  - Label-driven OpenShift namespace discovery (`portal.rhcl.io/external-catalog=true`, **ADR-011**) with least-privilege RBAC manifests in `/projects/portalapi/manifests/rbac/` (including `namespace.yaml` for the required `rhcl-portal` consumer namespace) and reference manifests in `/projects/portalapi/manifests/example/`.
+  - Live `APIProduct` + `HTTPRoute`/`GRPCRoute` + `AuthPolicy` + `RateLimitPolicy` + `TokenRateLimitPolicy` + `PlanPolicy` correlation supporting both standard REST APIs and vLLM/LLM models.
+  - Self-service RHCL `APIKey` provisioning, listing, key rotation, and revocation with per-org tenancy enforcement, audit logging, and `Cache-Control: no-store`.
+- Wired Drupal `rhcl_portal` to `portalapi`:
+  - Added `$settings['rhcl_portal']` in `web/sites/default/settings.php` (`RHCL_BRIDGE_URL`, optional `RHCL_BRIDGE_TOKEN`, `RHCL_BRIDGE_TIMEOUT`; defaults to `http://127.0.0.1:8081` in Dev Spaces).
+  - Implemented `BridgeApiCatalogProvider` + `BridgeApiException` and swapped `rhcl_portal.catalog_provider` in `rhcl_portal.services.yml`.
+  - Added authenticated, CSRF-protected Drupal backend proxy routes (`/developer-portal/api/subscriptions`, `/rotate`, `/revoke`, delete app) with `Cache-Control: no-store`.
+  - Updated Twig templates and `js/rhcl-portal.js` for live Bridge status banners, vLLM model metadata (`model_id`, `capabilities`), combined request + token tier quotas, and OpenAI SDK quickstart snippets (`cURL`, Python `openai`, JS `openai`).
+- Verified end-to-end against live OpenShift (`inference-demo/rhaiis-gemma4`):
+  - Labeled `inference-demo` with `portal.rhcl.io/external-catalog=true` and created consumer namespace `rhcl-portal`.
+  - Confirmed `/developer-portal` and `/developer-portal/apis/rhaiis-gemma4` render `Gemma 4 Inference API` (`gemma-4-E2B-it`) live.
+  - Requested an API key through Drupal -> `APIKey` created in `rhcl-portal` -> RHCL controller created `APIKeyRequest` in `inference-demo` -> approved -> verified `HTTP 401` unauthenticated vs. `HTTP 200` on `GET /v1/models` and `POST /v1/chat/completions` (`"Hello there!"`).
+
 ### Testing Theme-Agnosticism
 To verify the `rhcl_portal` module renders cleanly on another Drupal theme at any time:
 1. Sign in to Drupal admin (`/user/login`, local dev credentials `admin` / `admin`).
@@ -154,9 +169,11 @@ To verify the `rhcl_portal` module renders cleanly on another Drupal theme at an
 
 ---
 
-## 7. Next Steps (Aligned with `portal.md`)
+## 7. Next Steps (Aligned with `portal.md` & `/projects/portalapi/TASKS.md`)
 
 - [x] **Phase 1B — Real Keycloak (RHBK 26) SSO**: Installed `drupal/openid_connect:^1.7`, wired `/developer-portal/login`, `settings.php` env-var overrides + `settings.local.php`, and live-verified end-to-end SSO login against `https://keycloak.apps.prime.pitt.ca` (`homelab` realm).
+- [x] **Phase 2A — Live `portalapi` Catalog + RHCL `APIKey` Sign-Up (incl. vLLM Models)**: Implemented `portalapi` discovery & `APIKey` lifecycle + `BridgeApiCatalogProvider` in Drupal; verified end-to-end against live `inference-demo/rhaiis-gemma4`.
+- [ ] **Phase 2B — Keycloak OAuth 2.0 Provisioning (`portalapi` Slice 3)**: Add `quarkus-keycloak-admin-rest-client` and `ProvisioningOrchestrator` in `portalapi` to provision/rotate/revoke RHBK 26 `client_credentials` apps for OAuth 2.0 `APIProduct`s.
+- [ ] **Phase 2C — Secure Bridge & OpenShift Deployment (`portalapi` Slice 4)**: Protect `portalapi` behind RHCL / `quarkus-oidc`, configure non-localhost `RHCL_BRIDGE_URL` + `RHCL_BRIDGE_TOKEN` via ESO, and add OpenShift `Deployment`/`Service`/`NetworkPolicy` manifests.
 - [ ] **Phase 1C — Interactive OpenAPI Docs & Bilingual EN/FR**: Enable Drupal multilingual modules (`language`, `locale`, `content_translation`, `config_translation`) and integrate `drupal/swagger_ui_formatter` on API detail pages.
-- [ ] **Phase 2 — Portal Provisioning Bridge Microservice**: Build the internal OpenShift Bridge service to read live RHCL 1.5 `APIProduct` CRDs and provision RHBK 26 OAuth clients / RHCL `APIKey` CRs, then replace `MockApiCatalogProvider` with `BridgeApiCatalogProvider` in `rhcl_portal.services.yml`.
-- [ ] **Phase 3 — Approval Workflows & Notifications**: Add API Owner approval queues and `drupal/message_gcnotify` notifications for manual-approval tiers.
+- [ ] **Phase 3 — Approval Workflows & Notifications**: Add API Owner approval endpoints (`/api/v1/approvals`) + Drupal approval queue UI and `drupal/message_gcnotify` notifications for manual-approval tiers.

@@ -15,6 +15,27 @@ class MockApiCatalogProvider implements ApiCatalogProviderInterface {
   /**
    * {@inheritdoc}
    */
+  public function isLive(): bool {
+    return FALSE;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getBridgeUrl(): string {
+    return '';
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getLastError(): ?string {
+    return NULL;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function getDeveloperIdentity(): array {
     return [
       'name' => 'Alex Tremblay',
@@ -390,7 +411,7 @@ class MockApiCatalogProvider implements ApiCatalogProviderInterface {
   /**
    * {@inheritdoc}
    */
-  public function getApplications(): array {
+  public function getApplications(array $developerIdentity = []): array {
     return [
       [
         'id' => 'app-partner-benefits',
@@ -484,8 +505,37 @@ class MockApiCatalogProvider implements ApiCatalogProviderInterface {
         'ga' => $ga_count,
         'oauth' => $oauth_count,
         'auto' => $auto_count,
+        'llm' => 0,
       ],
     ];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function createSubscription(array $developerIdentity, array $payload): array {
+    throw new \RuntimeException('MockApiCatalogProvider does not support server-side subscription creation.');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function rotateSubscriptionSecret(array $developerIdentity, string $appId, string $subscriptionId): array {
+    throw new \RuntimeException('MockApiCatalogProvider does not support server-side secret rotation.');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function revokeSubscription(array $developerIdentity, string $appId, string $subscriptionId): void {
+    throw new \RuntimeException('MockApiCatalogProvider does not support server-side revocation.');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function deleteApplication(array $developerIdentity, string $appId): void {
+    throw new \RuntimeException('MockApiCatalogProvider does not support server-side application deletion.');
   }
 
 }

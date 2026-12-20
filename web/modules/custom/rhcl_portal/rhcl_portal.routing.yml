@@ -13,7 +13,7 @@ rhcl_portal.api_detail:
     _title_callback: '\Drupal\rhcl_portal\Controller\DeveloperPortalController::apiDetailTitle'
   requirements:
     _access: 'TRUE'
-    slug: '[a-z0-9-]+'
+    slug: '[a-z0-9._-]+'
 
 rhcl_portal.my_apps:
   path: '/developer-portal/my-apps'
@@ -37,3 +37,40 @@ rhcl_portal.login:
     _controller: '\Drupal\rhcl_portal\Controller\DeveloperPortalController::login'
   requirements:
     _access: 'TRUE'
+
+rhcl_portal.api.subscribe:
+  path: '/developer-portal/api/subscriptions'
+  methods: [POST]
+  defaults:
+    _controller: '\Drupal\rhcl_portal\Controller\DeveloperPortalController::apiSubscribe'
+  requirements:
+    _user_is_logged_in: 'TRUE'
+
+rhcl_portal.api.rotate:
+  path: '/developer-portal/api/applications/{app_id}/subscriptions/{subscription_id}/rotate'
+  methods: [POST]
+  defaults:
+    _controller: '\Drupal\rhcl_portal\Controller\DeveloperPortalController::apiRotateSecret'
+  requirements:
+    _user_is_logged_in: 'TRUE'
+    app_id: '[a-zA-Z0-9._-]+'
+    subscription_id: '[a-zA-Z0-9._-]+'
+
+rhcl_portal.api.revoke:
+  path: '/developer-portal/api/applications/{app_id}/subscriptions/{subscription_id}'
+  methods: [DELETE]
+  defaults:
+    _controller: '\Drupal\rhcl_portal\Controller\DeveloperPortalController::apiRevokeSubscription'
+  requirements:
+    _user_is_logged_in: 'TRUE'
+    app_id: '[a-zA-Z0-9._-]+'
+    subscription_id: '[a-zA-Z0-9._-]+'
+
+rhcl_portal.api.delete_app:
+  path: '/developer-portal/api/applications/{app_id}'
+  methods: [DELETE]
+  defaults:
+    _controller: '\Drupal\rhcl_portal\Controller\DeveloperPortalController::apiDeleteApplication'
+  requirements:
+    _user_is_logged_in: 'TRUE'
+    app_id: '[a-zA-Z0-9._-]+'

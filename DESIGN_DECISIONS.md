@@ -23,6 +23,7 @@ This is a **living document** recording the key architectural, technology, secur
 | [ADR-008](#adr-008-portal-provisioning-bridge-boundary--apicatalogproviderinterface-seam) | Portal Provisioning Bridge Boundary & `ApiCatalogProviderInterface` Seam | Accepted | 2026-12-19 |
 | [ADR-009](#adr-009-configuration-as-code-configsync--idempotent-workspace-scripts) | Configuration-as-Code (`config/sync/`) & Idempotent Workspace Scripts | Accepted | 2026-12-19 |
 | [ADR-010](#adr-010-secret-management-via-external-secrets-operator-eso-as-environment-variables) | Secret Management via External Secrets Operator (ESO) as Env Vars | Accepted | 2026-12-19 |
+| [ADR-011](#adr-011-label-driven-rhcl-namespace-discovery--least-privilege-bridge-rbac) | Label-Driven RHCL Namespace Discovery & Least-Privilege Bridge RBAC | Accepted | 2026-12-20 |
 
 ---
 
@@ -164,6 +165,28 @@ This is a **living document** recording the key architectural, technology, secur
 - **Consequences**:
   - Any new integration added to this repository (e.g., Portal Provisioning Bridge, GC Notify, Redis/S3) **must** read its secrets from environment variables wired in `settings.php` so ESO can manage them consistently across Dev Spaces and production.
   - Because `settings.local.php` is included at the bottom of `settings.php`, remove local `settings.local.php` overrides once ESO env vars are mounted in Dev Spaces so `settings.local.php` does not accidentally shadow ESO-injected values.
+
+---
+
+## ADR-011: Label-Driven RHCL Namespace Discovery & Least-Privilege Bridge RBAC
+
+- **Status**: Accepted (2026-12-20)
+- **Context**: The Quarkus Portal Provisioning Bridge (`portalapi`) must discover RHCL 1.5 `APIProduct` CRDs and their associated Gateway API / Kuadrant policies across an OpenShift cluster that also hosts system namespaces (`openshift-*`, `kube-*`, `kuadrant-system`), internal-only APIs (potentially surfaced in Red Hat Developer Hub), and non-production namespaces. Scanning every namespace cluster-wide increases blast radius, requires broad cluster-wide RBAC, and risks leaking internal APIs into the public external portal.
+- **Decision**:
+  - Use an explicit **Kubernetes Namespace label** (`portal.rhcl.io/external-catalog: "true"`) as the opt-in signal for namespaces eligible to publish APIs to the external Developer Portal. (A label rather than an annotation is required for server-side Kubernetes `labelSelector` filtering and Informer watches.)
+  - Enforce **defense in depth** with two gates: a namespace must carry `portal.rhcl.io/external-catalog: "true"` **and** individual `APIProduct` CRs must have `spec.publishStatus: Published` (with optional `APIProduct`-level label `portal.rhcl.io/external-catalog: "false"` to exclude an internal API inside a shared namespace).
+  - Use **per-namespace least-privilege RBAC** (`portalapi/manifests/rbac/`):
+    - Cluster-wide read-only access is limited strictly to `namespaces` (for label-based discovery) and `gateways.gateway.networking.k8s.io` (to resolve shared `Gateway` hostnames referenced by `HTTPRoute.spec.parentRefs`).
+    - A reusable `ClusterRole` (`portalapi-catalog-reader`) grants read-only access to RHCL/Gateway CRDs (`apiproducts`, `httproutes`, `grpcroutes`, `authpolicies`, `ratelimitpolicies`, `tokenratelimitpolicies`, `planpolicies`) and is bound **per opted-in API namespace** via a namespace-scoped `RoleBinding`.
+    - `APIKey` and `Secret` write permissions are restricted via a namespace-scoped `Role` strictly to the dedicated portal consumer namespace (`rhcl-portal` by default, configurable via `PORTAL_CONSUMER_NAMESPACE`; never cluster-wide `Secret` access). **Prerequisite**: this consumer namespace must exist in the cluster (managed declaratively via `portalapi/manifests/rbac/namespace.yaml`) before `portalapi` can provision any `APIKey` CRs.
+  - Support an explicit `PORTAL_WATCH_NAMESPACES` comma-separated override in `portalapi` for local Dev Spaces development when cluster-wide `list namespaces` RBAC is not available.
+- **Alternatives Considered**:
+  - *Namespace annotation (`annotations`)*: Cannot be filtered server-side by the Kubernetes API server; forces listing all namespaces and filtering in application code.
+  - *Static namespace list only*: Requires editing `portalapi` config and redeploying whenever a new API team onboards.
+  - *Unscoped cluster-wide CRD reads across all namespaces*: Unnecessarily broad RBAC and higher risk of exposing internal or sandbox namespaces.
+- **Consequences**:
+  - Onboarding a new API namespace via GitOps is a self-contained two-step pattern: add label `portal.rhcl.io/external-catalog: "true"` on the `Namespace` and add a `RoleBinding` granting `ServiceAccount/portalapi` the `portalapi-catalog-reader` `ClusterRole` (see `portalapi/manifests/rbac/rolebinding-api-namespace-example.yaml`).
+  - `portalapi` must gracefully handle and log `403 Forbidden` if a namespace carries the discovery label before its `RoleBinding` has been applied.
 
 ---
 

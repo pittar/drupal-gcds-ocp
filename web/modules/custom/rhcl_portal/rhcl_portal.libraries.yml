@@ -7,4 +7,5 @@ portal:
     js/rhcl-portal.js: {}
   dependencies:
     - core/drupal
+    - core/drupalSettings
     - core/once

@@ -14,26 +14,26 @@
         {{ 'Discover APIs, review rate-limit tiers, and request credentials'|t }}
       </h2>
       <p class="rhcl-portal__hero-lead">
-        {{ 'Browse published REST, gRPC, and MCP Gateway services exposed via OpenShift. Authenticate with Red Hat Build of Keycloak (RHBK 26) OAuth 2.0 or RHCL API Keys based on each API product policy.'|t }}
+        {{ 'Browse published REST, gRPC, vLLM AI Model, and MCP Gateway services exposed via OpenShift. Authenticate with Red Hat Build of Keycloak (RHBK 26) OAuth 2.0 or RHCL API Keys based on each API product policy.'|t }}
       </p>
     </div>
 
     <dl class="rhcl-portal__stats" aria-label="{{ 'Catalog summary'|t }}">
       <div class="rhcl-portal__stat">
         <dt>{{ 'Published APIs'|t }}</dt>
-        <dd>{{ stats.total }}</dd>
+        <dd>{{ stats.total|default(0) }}</dd>
       </div>
       <div class="rhcl-portal__stat">
         <dt>{{ 'Production (GA)'|t }}</dt>
-        <dd>{{ stats.ga }}</dd>
+        <dd>{{ stats.ga|default(0) }}</dd>
+      </div>
+      <div class="rhcl-portal__stat">
+        <dt>{{ 'AI / LLM Models'|t }}</dt>
+        <dd>{{ stats.llm|default(0) }}</dd>
       </div>
       <div class="rhcl-portal__stat">
         <dt>{{ 'OAuth 2.0 / JWT'|t }}</dt>
-        <dd>{{ stats.oauth }}</dd>
-      </div>
-      <div class="rhcl-portal__stat">
-        <dt>{{ 'Instant Sandbox'|t }}</dt>
-        <dd>{{ stats.auto }}</dd>
+        <dd>{{ stats.oauth|default(0) }}</dd>
       </div>
     </dl>
   </section>
@@ -124,6 +124,7 @@
         api.protocol,
         api.lifecycle,
         api.namespace,
+        api.model ? api.model.model_id : '',
         api.tags|join(' '),
         api.scopes|join(' ')
       ]|join(' ')|lower %}
@@ -200,11 +201,16 @@
     {% endfor %}
   </div>
 
-  <div class="rhcl-portal__empty" data-rhcl-empty-state hidden>
-    <h3>{{ 'No matching APIs found'|t }}</h3>
-    <p>{{ 'Try clearing one or more filters or searching with broader keywords.'|t }}</p>
-    <button type="button" class="rhcl-portal__btn rhcl-portal__btn--primary" data-rhcl-reset-filters>
-      {{ 'Clear all filters'|t }}
-    </button>
+  <div class="rhcl-portal__empty" data-rhcl-empty-state{% if apis|length > 0 %} hidden{% endif %}>
+    {% if apis|length == 0 %}
+      <h3>{{ 'No published APIs discovered yet'|t }}</h3>
+      <p>{{ 'Ensure portalapi is running and at least one OpenShift namespace is labeled with portal.rhcl.io/external-catalog=true containing a Published APIProduct.'|t }}</p>
+    {% else %}
+      <h3>{{ 'No matching APIs found'|t }}</h3>
+      <p>{{ 'Try clearing one or more filters or searching with broader keywords.'|t }}</p>
+      <button type="button" class="rhcl-portal__btn rhcl-portal__btn--primary" data-rhcl-reset-filters>
+        {{ 'Clear all filters'|t }}
+      </button>
+    {% endif %}
   </div>
 </div>

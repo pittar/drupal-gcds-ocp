@@ -68,14 +68,33 @@
   </div>
 </div>
 
-<div class="rhcl-portal__preview-banner" role="status">
-  <span class="rhcl-portal__preview-dot" aria-hidden="true"></span>
-  <div class="rhcl-portal__preview-text">
-    <strong>{{ 'Catalog Preview'|t }}:</strong>
-    {% if oidc_configured %}
-      {{ 'Keycloak OpenID Connect authentication is active. API catalog entries and application provisioning actions remain mocked until connected to the RHCL/OpenShift Bridge microservice.'|t }}
-    {% else %}
-      {{ 'API catalog entries are mocked until connected to the RHCL/OpenShift Bridge microservice. Configure Keycloak OpenID Connect to enable live SSO sign-in.'|t }}
-    {% endif %}
+{% if bridge_error %}
+  <div class="rhcl-portal__preview-banner" role="alert">
+    <span class="rhcl-portal__preview-dot" aria-hidden="true"></span>
+    <div class="rhcl-portal__preview-text">
+      <strong>{{ 'Bridge Unavailable'|t }}:</strong>
+      {{ 'Unable to connect to the RHCL Portal Provisioning Bridge (@url). Start portalapi or check RHCL_BRIDGE_URL.'|t({'@url': bridge_url}) }}
+      <code>{{ bridge_error }}</code>
+    </div>
   </div>
-</div>
+{% elseif bridge_live %}
+  <div class="rhcl-portal__preview-banner" role="status">
+    <span class="rhcl-portal__preview-dot" aria-hidden="true"></span>
+    <div class="rhcl-portal__preview-text">
+      <strong>{{ 'Live RHCL Bridge Connected'|t }}:</strong>
+      {{ 'Discovering published RHCL 1.5 APIProducts and managing APIKey credentials live via portalapi.'|t }}
+    </div>
+  </div>
+{% else %}
+  <div class="rhcl-portal__preview-banner" role="status">
+    <span class="rhcl-portal__preview-dot" aria-hidden="true"></span>
+    <div class="rhcl-portal__preview-text">
+      <strong>{{ 'Catalog Preview'|t }}:</strong>
+      {% if oidc_configured %}
+        {{ 'Keycloak OpenID Connect authentication is active. API catalog entries and application provisioning actions remain mocked until connected to the RHCL/OpenShift Bridge microservice.'|t }}
+      {% else %}
+        {{ 'API catalog entries are mocked until connected to the RHCL/OpenShift Bridge microservice. Configure Keycloak OpenID Connect to enable live SSO sign-in.'|t }}
+      {% endif %}
+    </div>
+  </div>
+{% endif %}

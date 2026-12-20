@@ -1,13 +1,18 @@
 /**
  * @file
- * Client-side interactions for the RHCL Developer Portal UI preview.
+ * Client-side interactions for the RHCL Developer Portal.
  *
  * Uses vanilla JavaScript and Drupal.behaviors with core/once so the module
- * has zero framework or theme dependencies.
+ * has zero framework or theme dependencies. Calls Drupal's authenticated,
+ * CSRF-protected proxy routes to portalapi when running in live Bridge mode.
  */
 
-(function (Drupal, once) {
+(function (Drupal, once, drupalSettings) {
   'use strict';
+
+  function getPortalSettings() {
+    return (drupalSettings && drupalSettings.rhclPortal) ? drupalSettings.rhclPortal : { live: false };
+  }
 
   function generateMockSecret(prefix) {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
@@ -148,41 +153,61 @@
   };
 
   /**
-   * Mock "Request API Access" flow on the API detail page.
+   * "Request API Access" flow on the API detail page (Live Bridge or Mock).
    */
   Drupal.behaviors.rhclPortalSubscribe = {
     attach(context) {
       once('rhcl-subscribe', '[data-rhcl-subscribe-form]', context).forEach((form) => {
+        const cfg = getPortalSettings();
         const appSelect = form.querySelector('#rhcl-sub-app');
         const newAppWrap = form.querySelector('[data-rhcl-new-app-wrap]');
         const newAppInput = form.querySelector('#rhcl-sub-new-app');
         const tierSelect = form.querySelector('[data-rhcl-tier-select]');
+        const notesInput = form.querySelector('#rhcl-sub-notes');
+        const submitBtn = form.querySelector('[data-rhcl-subscribe-submit]');
         const panel = form.closest('.rhcl-portal__panel');
         const autoBox = panel?.querySelector('[data-rhcl-subscribe-auto]');
         const manualBox = panel?.querySelector('[data-rhcl-subscribe-manual]');
+        const errorBox = panel?.querySelector('[data-rhcl-subscribe-error]');
+        const errorMsg = panel?.querySelector('[data-rhcl-sub-error-msg]');
 
         if (appSelect && newAppWrap) {
-          appSelect.addEventListener('change', () => {
+          const syncNewAppVisibility = () => {
             const isNew = appSelect.value === '__new__';
             newAppWrap.hidden = !isNew;
             if (newAppInput) {
               newAppInput.required = isNew;
             }
-          });
+          };
+          appSelect.addEventListener('change', syncNewAppVisibility);
+          syncNewAppVisibility();
         }
 
-        form.addEventListener('submit', (e) => {
+        const showError = (msg) => {
+          if (errorBox && errorMsg) {
+            errorMsg.textContent = msg;
+            errorBox.hidden = false;
+            errorBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        };
+
+        form.addEventListener('submit', async (e) => {
           e.preventDefault();
           const selectedOpt = tierSelect?.selectedOptions?.[0];
-          const tierName = selectedOpt?.dataset.tierName || 'Bronze';
+          const tierCode = tierSelect?.value || 'free';
+          const tierName = selectedOpt?.dataset.tierName || tierCode;
           const tierRate = selectedOpt?.dataset.tierRate || '';
           const approval = selectedOpt?.dataset.tierApproval || 'Manual';
           const apiName = form.dataset.apiName || 'API';
           const apiSlug = form.dataset.apiSlug || 'api';
-          const authType = form.dataset.authType || 'oauth2';
-          const appName = appSelect?.value === '__new__'
-            ? (newAppInput?.value.trim() || Drupal.t('New Partner App'))
-            : (appSelect?.value || Drupal.t('Selected App'));
+          const authType = form.dataset.authType || 'apikey';
+          const isNewApp = !appSelect || appSelect.value === '__new__';
+          const selectedAppOpt = appSelect?.selectedOptions?.[0];
+          const appName = isNewApp
+            ? (newAppInput?.value.trim() || '')
+            : (selectedAppOpt?.dataset.appName || selectedAppOpt?.textContent || appSelect.value);
+          const appId = isNewApp ? '' : (appSelect?.value || '');
+          const notes = notesInput?.value.trim() || '';
 
           if (autoBox) {
             autoBox.hidden = true;
@@ -190,49 +215,134 @@
           if (manualBox) {
             manualBox.hidden = true;
           }
+          if (errorBox) {
+            errorBox.hidden = true;
+          }
 
+          if (cfg.live) {
+            if (isNewApp && !appName) {
+              showError(Drupal.t('Please enter a name for your new application.'));
+              return;
+            }
+            const origLabel = submitBtn?.textContent;
+            if (submitBtn) {
+              submitBtn.disabled = true;
+              submitBtn.textContent = Drupal.t('Provisioning...');
+            }
+            try {
+              const resp = await fetch(cfg.endpoints.subscribe, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'X-CSRF-Token': cfg.csrfToken || '',
+                },
+                body: JSON.stringify({
+                  api_slug: apiSlug,
+                  tier: tierCode,
+                  app_id: appId || undefined,
+                  app_name: appName || undefined,
+                  app_description: notes || undefined,
+                  use_case: notes || undefined,
+                  environment: 'Sandbox',
+                }),
+              });
+              const data = await resp.json().catch(() => ({}));
+              if (!resp.ok) {
+                showError(data.message || Drupal.t('Provisioning failed (HTTP @code).', { '@code': resp.status }));
+                return;
+              }
+
+              if (autoBox) {
+                const heading = autoBox.querySelector('[data-rhcl-sub-heading]');
+                const summary = autoBox.querySelector('[data-rhcl-sub-summary]');
+                const notice = autoBox.querySelector('[data-rhcl-sub-notice]');
+                const idLabel = autoBox.querySelector('[data-rhcl-cred-id-label]');
+                const idVal = autoBox.querySelector('[data-rhcl-cred-id]');
+                const secLabel = autoBox.querySelector('[data-rhcl-cred-secret-label]');
+                const secVal = autoBox.querySelector('[data-rhcl-cred-secret]');
+                const copyBtn = autoBox.querySelector('[data-rhcl-copy-secret-btn]');
+
+                const statusLabel = data.status || 'Pending Approval';
+                if (heading) {
+                  heading.textContent = statusLabel === 'Approved'
+                    ? Drupal.t('Access Provisioned & Active')
+                    : Drupal.t('APIKey Created — @status', { '@status': statusLabel });
+                }
+                if (summary) {
+                  summary.textContent = Drupal.t('@app -> @api (@tier tier). Header: @hdr', {
+                    '@app': data.app_name || appName,
+                    '@api': apiName,
+                    '@tier': tierName,
+                    '@hdr': data.auth_header || 'Authorization: APIKEY <key>',
+                  });
+                }
+                if (notice && data.notice) {
+                  notice.textContent = data.notice;
+                }
+                if (idLabel) {
+                  idLabel.textContent = Drupal.t('RHCL APIKey CR Name');
+                }
+                if (idVal) {
+                  idVal.textContent = data.subscription_id || '';
+                }
+                const secret = data.api_key || data.client_secret || '';
+                if (secLabel) {
+                  secLabel.textContent = Drupal.t('One-Time API Key (@hdr)', { '@hdr': data.auth_header || 'APIKey' });
+                }
+                if (secVal) {
+                  secVal.textContent = secret;
+                }
+                if (copyBtn) {
+                  copyBtn.setAttribute('data-rhcl-copy', secret);
+                }
+                autoBox.hidden = false;
+                autoBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              }
+            }
+            catch (err) {
+              showError(Drupal.t('Network error contacting Drupal portal backend: @err', { '@err': err.message }));
+            }
+            finally {
+              if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = origLabel;
+              }
+            }
+            return;
+          }
+
+          // Fallback mock behavior when running without portalapi.
           if (approval === 'Automatic' && autoBox) {
             const summary = autoBox.querySelector('[data-rhcl-sub-summary]');
             const idLabel = autoBox.querySelector('[data-rhcl-cred-id-label]');
             const idVal = autoBox.querySelector('[data-rhcl-cred-id]');
             const secLabel = autoBox.querySelector('[data-rhcl-cred-secret-label]');
             const secVal = autoBox.querySelector('[data-rhcl-cred-secret]');
+            const copyBtn = autoBox.querySelector('[data-rhcl-copy-secret-btn]');
 
             if (summary) {
               summary.textContent = Drupal.t('@app is now subscribed to @api on the @tier tier (@rate).', {
-                '@app': appName,
+                '@app': appName || Drupal.t('New App'),
                 '@api': apiName,
                 '@tier': tierName,
                 '@rate': tierRate,
               });
             }
-            if (authType === 'apikey') {
-              if (idLabel) {
-                idLabel.textContent = Drupal.t('APIKey CR Name');
-              }
-              if (idVal) {
-                idVal.textContent = `${apiSlug}-sandbox-key`;
-              }
-              if (secLabel) {
-                secLabel.textContent = Drupal.t('One-Time API Key (Authorization: APIKEY ...)');
-              }
-              if (secVal) {
-                secVal.textContent = generateMockSecret('rhcl_ak_mock');
-              }
+            const secret = generateMockSecret(authType === 'apikey' ? 'rhcl_ak_mock' : 'rhbk_sec_mock');
+            if (idLabel) {
+              idLabel.textContent = authType === 'apikey' ? Drupal.t('APIKey CR Name') : Drupal.t('Keycloak Client ID');
             }
-            else {
-              if (idLabel) {
-                idLabel.textContent = Drupal.t('Keycloak Client ID');
-              }
-              if (idVal) {
-                idVal.textContent = `org-ontario-health-${apiSlug}-sandbox`;
-              }
-              if (secLabel) {
-                secLabel.textContent = Drupal.t('One-Time Client Secret');
-              }
-              if (secVal) {
-                secVal.textContent = generateMockSecret('rhbk_sec_mock');
-              }
+            if (idVal) {
+              idVal.textContent = authType === 'apikey' ? `${apiSlug}-sandbox-key` : `org-${apiSlug}-sandbox`;
+            }
+            if (secLabel) {
+              secLabel.textContent = authType === 'apikey' ? Drupal.t('One-Time API Key') : Drupal.t('One-Time Client Secret');
+            }
+            if (secVal) {
+              secVal.textContent = secret;
+            }
+            if (copyBtn) {
+              copyBtn.setAttribute('data-rhcl-copy', secret);
             }
             autoBox.hidden = false;
             autoBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -241,7 +351,7 @@
             const summary = manualBox.querySelector('[data-rhcl-sub-manual-summary]');
             if (summary) {
               summary.textContent = Drupal.t('Request queued for @app -> @api (@tier tier, @rate). Status: Pending Approval.', {
-                '@app': appName,
+                '@app': appName || Drupal.t('New App'),
                 '@api': apiName,
                 '@tier': tierName,
                 '@rate': tierRate,
@@ -256,26 +366,26 @@
   };
 
   /**
-   * Mock application creation & secret rotation on My Applications page.
+   * Secret rotation, subscription revocation, and application deletion on My Applications page.
    */
   Drupal.behaviors.rhclPortalMyApps = {
     attach(context) {
       once('rhcl-my-apps', '[data-rhcl-my-apps]', context).forEach((root) => {
-        const createPanel = root.querySelector('[data-rhcl-create-app-panel]');
-        const createForm = root.querySelector('[data-rhcl-create-app-form]');
-        const toggleButtons = Array.from(root.querySelectorAll('[data-rhcl-toggle-create-app]'));
+        const cfg = getPortalSettings();
         const feedback = root.querySelector('[data-rhcl-app-feedback]');
         const fbTitle = root.querySelector('[data-rhcl-app-feedback-title]');
         const fbBody = root.querySelector('[data-rhcl-app-feedback-body]');
         const fbSecretWrap = root.querySelector('[data-rhcl-app-secret-wrap]');
         const fbSecretVal = root.querySelector('[data-rhcl-app-secret-val]');
+        const fbSecretCopy = root.querySelector('[data-rhcl-app-secret-copy]');
         const dismissBtn = root.querySelector('[data-rhcl-dismiss-feedback]');
-        const appList = root.querySelector('[data-rhcl-app-list]');
 
-        const showFeedback = (title, body, secret) => {
+        const showFeedback = (title, body, secret, isError = false) => {
           if (!feedback) {
             return;
           }
+          feedback.classList.toggle('rhcl-portal__callout--success', !isError);
+          feedback.classList.toggle('rhcl-portal__callout--info', isError);
           if (fbTitle) {
             fbTitle.textContent = title;
           }
@@ -285,6 +395,9 @@
           if (fbSecretWrap && fbSecretVal) {
             if (secret) {
               fbSecretVal.textContent = secret;
+              if (fbSecretCopy) {
+                fbSecretCopy.setAttribute('data-rhcl-copy', secret);
+              }
               fbSecretWrap.hidden = false;
             }
             else {
@@ -295,93 +408,138 @@
           feedback.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         };
 
-        toggleButtons.forEach((btn) => {
-          btn.addEventListener('click', () => {
-            if (createPanel) {
-              createPanel.hidden = !createPanel.hidden;
-            }
-          });
-        });
-
         if (dismissBtn && feedback) {
           dismissBtn.addEventListener('click', () => {
             feedback.hidden = true;
           });
         }
 
-        root.addEventListener('click', (e) => {
+        root.addEventListener('click', async (e) => {
           const rotateBtn = e.target.closest('[data-rhcl-rotate-secret]');
-          if (!rotateBtn) {
-            return;
-          }
-          const appName = rotateBtn.dataset.appName || 'Application';
-          const clientId = rotateBtn.dataset.clientId || '';
-          showFeedback(
-            Drupal.t('Credential Rotated (Mock): @app', { '@app': appName }),
-            Drupal.t('Simulated rotation for @cid. In production, the Provisioning Bridge invalidates the previous credential in RHBK 26 / RHCL and returns this new secret once.', {
-              '@cid': clientId,
-            }),
-            generateMockSecret('rhbk_rot_mock'),
-          );
-        });
+          if (rotateBtn) {
+            const appId = rotateBtn.dataset.appId || '';
+            const appName = rotateBtn.dataset.appName || 'Application';
+            const subId = rotateBtn.dataset.subId || '';
+            const apiSlug = rotateBtn.dataset.apiSlug || '';
 
-        if (createForm && appList) {
-          createForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const name = createForm.querySelector('#rhcl-new-app-name')?.value.trim();
-            const env = createForm.querySelector('#rhcl-new-app-env')?.value || 'Sandbox';
-            const authLabel = createForm.querySelector('#rhcl-new-app-auth')?.value || 'OAuth 2.0 / JWT';
-            const desc = createForm.querySelector('#rhcl-new-app-desc')?.value.trim() || Drupal.t('Mock application created during UI preview.');
-            if (!name) {
+            if (!cfg.live) {
+              showFeedback(
+                Drupal.t('Credential Rotated (Mock): @app', { '@app': appName }),
+                Drupal.t('Simulated rotation for @sub.', { '@sub': subId }),
+                generateMockSecret('rhcl_rot_mock'),
+              );
               return;
             }
 
-            const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'custom-app';
-            const clientId = `org-ontario-health-${slug}-${env.toLowerCase()}`;
-            const authType = authLabel.includes('API Key') ? 'apikey' : 'oauth2';
-
-            const article = document.createElement('article');
-            article.className = 'rhcl-portal__panel rhcl-portal__app-card';
-            article.innerHTML = `
-              <div class="rhcl-portal__app-header">
-                <div>
-                  <div class="rhcl-portal__pills">
-                    <span class="rhcl-portal__pill rhcl-portal__pill--success">${Drupal.t('Active (Preview)')}</span>
-                    <span class="rhcl-portal__pill rhcl-portal__pill--protocol">${Drupal.checkPlain(env)}</span>
-                    <span class="rhcl-portal__pill rhcl-portal__pill--auth-${authType}">${Drupal.checkPlain(authLabel)}</span>
-                  </div>
-                  <h3 class="rhcl-portal__app-title">${Drupal.checkPlain(name)}</h3>
-                  <p class="rhcl-portal__muted">${Drupal.checkPlain(desc)}</p>
-                </div>
-                <div class="rhcl-portal__app-actions">
-                  <button type="button" class="rhcl-portal__btn rhcl-portal__btn--secondary rhcl-portal__btn--sm" data-rhcl-rotate-secret data-app-name="${Drupal.checkPlain(name)}" data-client-id="${Drupal.checkPlain(clientId)}">${Drupal.t('Rotate Secret (Mock)')}</button>
-                </div>
-              </div>
-              <div class="rhcl-portal__cred-strip">
-                <div>
-                  <span class="rhcl-portal__secret-label">${authType === 'oauth2' ? Drupal.t('Keycloak Client ID') : Drupal.t('API Key Reference')}</span>
-                  <code>${Drupal.checkPlain(clientId)}</code>
-                </div>
-                <div>
-                  <span class="rhcl-portal__secret-label">${Drupal.t('Subscriptions')}</span>
-                  <span>${Drupal.t('None yet — browse Discover APIs to subscribe')}</span>
-                </div>
-              </div>
-            `;
-            appList.prepend(article);
-
-            createForm.reset();
-            if (createPanel) {
-              createPanel.hidden = true;
+            rotateBtn.disabled = true;
+            try {
+              const url = `${cfg.endpoints.appsBase}/${encodeURIComponent(appId)}/subscriptions/${encodeURIComponent(subId)}/rotate`;
+              const resp = await fetch(url, {
+                method: 'POST',
+                headers: { 'X-CSRF-Token': cfg.csrfToken || '' },
+              });
+              const data = await resp.json().catch(() => ({}));
+              if (!resp.ok) {
+                showFeedback(Drupal.t('Rotation Failed'), data.message || `HTTP ${resp.status}`, '', true);
+                return;
+              }
+              const row = rotateBtn.closest('[data-rhcl-sub-row]');
+              const previewEl = row?.querySelector('[data-rhcl-sub-preview]');
+              if (previewEl && data.key_preview) {
+                previewEl.textContent = data.key_preview;
+              }
+              showFeedback(
+                Drupal.t('API Key Rotated: @app (@api)', { '@app': appName, '@api': apiSlug }),
+                data.notice || Drupal.t('Save this new API key now — it will not be shown again.'),
+                data.api_key || data.client_secret || '',
+              );
             }
-            showFeedback(
-              Drupal.t('Application Registered (Mock): @app', { '@app': name }),
-              Drupal.t('Added to this browser preview session. When connected to the Provisioning Bridge, this creates a Keycloak client or RHCL consumer entry.'),
-              generateMockSecret(authType === 'oauth2' ? 'rhbk_sec_mock' : 'rhcl_ak_mock'),
-            );
-          });
-        }
+            catch (err) {
+              showFeedback(Drupal.t('Rotation Failed'), err.message, '', true);
+            }
+            finally {
+              rotateBtn.disabled = false;
+            }
+            return;
+          }
+
+          const revokeBtn = e.target.closest('[data-rhcl-revoke-sub]');
+          if (revokeBtn && cfg.live) {
+            const appId = revokeBtn.dataset.appId || '';
+            const subId = revokeBtn.dataset.subId || '';
+            const apiSlug = revokeBtn.dataset.apiSlug || '';
+            if (!window.confirm(Drupal.t('Revoke access to @api and delete its RHCL APIKey?', { '@api': apiSlug }))) {
+              return;
+            }
+            revokeBtn.disabled = true;
+            try {
+              const url = `${cfg.endpoints.appsBase}/${encodeURIComponent(appId)}/subscriptions/${encodeURIComponent(subId)}`;
+              const resp = await fetch(url, {
+                method: 'DELETE',
+                headers: { 'X-CSRF-Token': cfg.csrfToken || '' },
+              });
+              const data = await resp.json().catch(() => ({}));
+              if (!resp.ok) {
+                showFeedback(Drupal.t('Revocation Failed'), data.message || `HTTP ${resp.status}`, '', true);
+                return;
+              }
+              const row = revokeBtn.closest('[data-rhcl-sub-row]');
+              if (row) {
+                row.remove();
+              }
+              showFeedback(
+                Drupal.t('Subscription Revoked: @api', { '@api': apiSlug }),
+                Drupal.t('The RHCL APIKey CR and backing consumer Secret have been deleted.'),
+                '',
+              );
+            }
+            catch (err) {
+              showFeedback(Drupal.t('Revocation Failed'), err.message, '', true);
+            }
+            finally {
+              revokeBtn.disabled = false;
+            }
+            return;
+          }
+
+          const deleteAppBtn = e.target.closest('[data-rhcl-delete-app]');
+          if (deleteAppBtn && cfg.live) {
+            const appId = deleteAppBtn.dataset.appId || '';
+            const appName = deleteAppBtn.dataset.appName || appId;
+            if (!window.confirm(Drupal.t('Delete application "@app" and revoke all of its API keys?', { '@app': appName }))) {
+              return;
+            }
+            deleteAppBtn.disabled = true;
+            try {
+              const url = `${cfg.endpoints.appsBase}/${encodeURIComponent(appId)}`;
+              const resp = await fetch(url, {
+                method: 'DELETE',
+                headers: { 'X-CSRF-Token': cfg.csrfToken || '' },
+              });
+              const data = await resp.json().catch(() => ({}));
+              if (!resp.ok) {
+                showFeedback(Drupal.t('Delete Failed'), data.message || `HTTP ${resp.status}`, '', true);
+                return;
+              }
+              const card = deleteAppBtn.closest('[data-rhcl-app-card]');
+              if (card) {
+                card.remove();
+              }
+              showFeedback(
+                Drupal.t('Application Deleted: @app', { '@app': appName }),
+                Drupal.t('All APIKey CRs and backing consumer Secrets for this application have been removed.'),
+                '',
+              );
+            }
+            catch (err) {
+              showFeedback(Drupal.t('Delete Failed'), err.message, '', true);
+            }
+            finally {
+              deleteAppBtn.disabled = false;
+            }
+          }
+        });
       });
     },
   };
-})(Drupal, once);
+})(Drupal, once, drupalSettings);

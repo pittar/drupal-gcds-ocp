@@ -996,6 +996,17 @@ if (getenv('KEYCLOAK_TLS_VERIFY') === '0') {
   $settings['http_client_config']['verify'] = FALSE;
 }
 
+// RHCL Portal Provisioning Bridge (portalapi) configuration (ADR-008 / ADR-010).
+// In OpenShift production, set RHCL_BRIDGE_URL (and RHCL_BRIDGE_TOKEN once
+// protected via RHCL/OIDC) through ESO-injected environment variables.
+// Defaults to localhost:8081 for local Dev Spaces development.
+$settings['rhcl_portal'] = [
+  'bridge_url' => rtrim((string) (getenv('RHCL_BRIDGE_URL') ?: 'http://127.0.0.1:8081'), '/'),
+  'bridge_token' => (string) (getenv('RHCL_BRIDGE_TOKEN') ?: ''),
+  'bridge_timeout' => (float) (getenv('RHCL_BRIDGE_TIMEOUT') ?: 5.0),
+  'mode' => (string) (getenv('RHCL_PORTAL_MODE') ?: 'bridge'),
+];
+
 // Load local development override configuration, if available.
 if (file_exists($app_root . '/' . $site_path . '/settings.local.php')) {
   include $app_root . '/' . $site_path . '/settings.local.php';

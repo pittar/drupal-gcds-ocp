@@ -4,24 +4,31 @@ declare(strict_types=1);
 
 namespace Drupal\rhcl_portal\Controller;
 
+use Drupal\Core\Access\CsrfTokenGenerator;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Url;
 use Drupal\rhcl_portal\Catalog\ApiCatalogProviderInterface;
+use Drupal\rhcl_portal\Catalog\BridgeApiException;
 use Drupal\user\UserDataInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * Renders the RHCL Developer Portal UI pages and Keycloak OIDC login flow.
+ * Renders the RHCL Developer Portal UI pages, Keycloak OIDC login flow, and
+ * authenticated backend proxy endpoints to the Portal Provisioning Bridge.
  *
  * The API catalog and API documentation pages are public. Authentication via
  * Drupal + Keycloak (OpenID Connect) is required only when requesting API
  * credentials or managing applications under My Applications.
  */
 class DeveloperPortalController extends ControllerBase {
+
+  private const CSRF_TOKEN_VALUE = 'rhcl_portal_api';
 
   /**
    * Optional OpenID Connect client manager service.
@@ -41,6 +48,7 @@ class DeveloperPortalController extends ControllerBase {
     protected ApiCatalogProviderInterface $catalogProvider,
     protected RequestStack $requestStack,
     protected UserDataInterface $userData,
+    protected CsrfTokenGenerator $csrfToken,
     $oidcClientManager = NULL,
     $oidcClaims = NULL,
   ) {
@@ -56,6 +64,7 @@ class DeveloperPortalController extends ControllerBase {
       $container->get('rhcl_portal.catalog_provider'),
       $container->get('request_stack'),
       $container->get('user.data'),
+      $container->get('csrf_token'),
       $container->has('plugin.manager.openid_connect_client')
         ? $container->get('plugin.manager.openid_connect_client')
         : NULL,
@@ -131,6 +140,11 @@ class DeveloperPortalController extends ControllerBase {
     $oidc_profile = $this->userData->get('rhcl_portal', $uid, 'oidc_profile');
     $oidc_profile = is_array($oidc_profile) ? $oidc_profile : [];
 
+    $sub = trim((string) ($oidc_profile['sub'] ?? ''));
+    if ($sub === '') {
+      $sub = 'drupal-uid-' . $uid;
+    }
+
     $display_name = trim((string) ($oidc_profile['name'] ?? '')) ?: (string) $account->getDisplayName();
     $email = trim((string) ($oidc_profile['email'] ?? '')) ?: (string) $account->getEmail();
     $org_name = trim((string) ($oidc_profile['organization'] ?? ''));
@@ -158,6 +172,7 @@ class DeveloperPortalController extends ControllerBase {
 
     return [
       'uid' => $uid,
+      'sub' => $sub,
       'name' => $display_name,
       'initials' => $initials,
       'email' => $email,
@@ -172,13 +187,29 @@ class DeveloperPortalController extends ControllerBase {
   }
 
   /**
+   * Builds shared drupalSettings for client-side live bridge calls.
+   */
+  protected function buildPortalJsSettings(): array {
+    $isAuth = $this->currentUser()->isAuthenticated();
+    return [
+      'rhclPortal' => [
+        'live' => $this->catalogProvider->isLive(),
+        'csrfToken' => $isAuth ? $this->csrfToken->get(self::CSRF_TOKEN_VALUE) : '',
+        'endpoints' => [
+          'subscribe' => Url::fromRoute('rhcl_portal.api.subscribe')->toString(),
+          'appsBase' => '/developer-portal/api/applications',
+        ],
+      ],
+    ];
+  }
+
+  /**
    * Validates an internal portal return path (without fragment) to prevent open redirects.
    */
   protected function sanitizeReturnPath(?string $path, string $fallback = '/developer-portal'): string {
     if ($path !== NULL) {
-      // Strip any fragment for safe server-side OIDC destination handling.
       $path_only = explode('#', $path, 2)[0];
-      if (preg_match('#^/developer-portal(?:/[a-z0-9/_-]*)?$#i', $path_only)) {
+      if (preg_match('#^/developer-portal(?:/[a-z0-9/._-]*)?$#i', $path_only)) {
         return $path_only;
       }
     }
@@ -200,10 +231,14 @@ class DeveloperPortalController extends ControllerBase {
       '#oidc_configured' => $this->isOidcConfigured(),
       '#oidc_redirect_uri' => $this->getOidcRedirectUri(),
       '#oidc_realm_label' => $this->getConfiguredRealmLabel(),
+      '#bridge_live' => $this->catalogProvider->isLive(),
+      '#bridge_url' => $this->catalogProvider->getBridgeUrl(),
+      '#bridge_error' => $this->catalogProvider->getLastError(),
       '#attached' => [
         'library' => ['rhcl_portal/portal'],
       ],
       '#cache' => [
+        'max-age' => 0,
         'contexts' => ['user.roles:authenticated', 'url.query_args:return'],
         'tags' => ['config:openid_connect.settings.generic'],
       ],
@@ -230,10 +265,15 @@ class DeveloperPortalController extends ControllerBase {
       '#developer_user' => $this->getCurrentDeveloperIdentity(),
       '#is_authenticated' => $this->currentUser()->isAuthenticated(),
       '#oidc_configured' => $this->isOidcConfigured(),
+      '#bridge_live' => $this->catalogProvider->isLive(),
+      '#bridge_url' => $this->catalogProvider->getBridgeUrl(),
+      '#bridge_error' => $this->catalogProvider->getLastError(),
       '#attached' => [
         'library' => ['rhcl_portal/portal'],
+        'drupalSettings' => $this->buildPortalJsSettings(),
       ],
       '#cache' => [
+        'max-age' => 0,
         'contexts' => ['user'],
         'tags' => ['config:openid_connect.settings.generic'],
       ],
@@ -249,19 +289,27 @@ class DeveloperPortalController extends ControllerBase {
       throw new NotFoundHttpException();
     }
 
+    $identity = $this->getCurrentDeveloperIdentity();
+    $apps = !empty($identity) ? $this->catalogProvider->getApplications($identity) : [];
+
     return [
       '#theme' => 'rhcl_portal_api_detail',
       '#api' => $api,
-      '#apps' => $this->catalogProvider->getApplications(),
+      '#apps' => $apps,
       '#active_route' => 'catalog',
       '#current_path' => '/developer-portal/apis/' . $slug,
-      '#developer_user' => $this->getCurrentDeveloperIdentity(),
+      '#developer_user' => $identity,
       '#is_authenticated' => $this->currentUser()->isAuthenticated(),
       '#oidc_configured' => $this->isOidcConfigured(),
+      '#bridge_live' => $this->catalogProvider->isLive(),
+      '#bridge_url' => $this->catalogProvider->getBridgeUrl(),
+      '#bridge_error' => $this->catalogProvider->getLastError(),
       '#attached' => [
         'library' => ['rhcl_portal/portal'],
+        'drupalSettings' => $this->buildPortalJsSettings(),
       ],
       '#cache' => [
+        'max-age' => 0,
         'contexts' => ['user'],
         'tags' => ['config:openid_connect.settings.generic'],
       ],
@@ -287,26 +335,33 @@ class DeveloperPortalController extends ControllerBase {
       );
     }
 
+    $identity = $this->getCurrentDeveloperIdentity();
     $apis = $this->catalogProvider->getApis();
     $apis_by_slug = [];
     foreach ($apis as $api) {
       $apis_by_slug[$api['slug']] = $api;
     }
+    $apps = $this->catalogProvider->getApplications($identity);
 
     return [
       '#theme' => 'rhcl_portal_my_apps',
-      '#apps' => $this->catalogProvider->getApplications(),
+      '#apps' => $apps,
       '#apis' => $apis,
       '#apis_by_slug' => $apis_by_slug,
       '#active_route' => 'my_apps',
       '#current_path' => '/developer-portal/my-apps',
-      '#developer_user' => $this->getCurrentDeveloperIdentity(),
+      '#developer_user' => $identity,
       '#is_authenticated' => TRUE,
       '#oidc_configured' => $this->isOidcConfigured(),
+      '#bridge_live' => $this->catalogProvider->isLive(),
+      '#bridge_url' => $this->catalogProvider->getBridgeUrl(),
+      '#bridge_error' => $this->catalogProvider->getLastError(),
       '#attached' => [
         'library' => ['rhcl_portal/portal'],
+        'drupalSettings' => $this->buildPortalJsSettings(),
       ],
       '#cache' => [
+        'max-age' => 0,
         'contexts' => ['user'],
         'tags' => ['config:openid_connect.settings.generic'],
       ],
@@ -367,6 +422,143 @@ class DeveloperPortalController extends ControllerBase {
     }
 
     return $client->authorize($scopes);
+  }
+
+  /**
+   * Authenticated proxy endpoint: request an API subscription via portalapi.
+   */
+  public function apiSubscribe(Request $request): JsonResponse {
+    if ($error = $this->validateCsrf($request)) {
+      return $error;
+    }
+
+    $payload = json_decode((string) $request->getContent(), TRUE);
+    if (!is_array($payload)) {
+      return $this->noStoreJson(['code' => 'BAD_REQUEST', 'message' => 'Invalid JSON request body.'], 400);
+    }
+
+    $identity = $this->getCurrentDeveloperIdentity();
+    try {
+      $result = $this->catalogProvider->createSubscription($identity, $payload);
+      return $this->noStoreJson($result, 201);
+    }
+    catch (BridgeApiException $e) {
+      return $this->noStoreJson([
+        'code' => $e->getErrorCode(),
+        'message' => $e->getMessage(),
+      ], $e->getStatusCode());
+    }
+    catch (\Throwable $e) {
+      return $this->noStoreJson([
+        'code' => 'INTERNAL_ERROR',
+        'message' => $e->getMessage(),
+      ], 500);
+    }
+  }
+
+  /**
+   * Authenticated proxy endpoint: rotate a subscription secret via portalapi.
+   */
+  public function apiRotateSecret(Request $request, string $app_id, string $subscription_id): JsonResponse {
+    if ($error = $this->validateCsrf($request)) {
+      return $error;
+    }
+
+    $identity = $this->getCurrentDeveloperIdentity();
+    try {
+      $result = $this->catalogProvider->rotateSubscriptionSecret($identity, $app_id, $subscription_id);
+      return $this->noStoreJson($result, 200);
+    }
+    catch (BridgeApiException $e) {
+      return $this->noStoreJson([
+        'code' => $e->getErrorCode(),
+        'message' => $e->getMessage(),
+      ], $e->getStatusCode());
+    }
+    catch (\Throwable $e) {
+      return $this->noStoreJson([
+        'code' => 'INTERNAL_ERROR',
+        'message' => $e->getMessage(),
+      ], 500);
+    }
+  }
+
+  /**
+   * Authenticated proxy endpoint: revoke a subscription via portalapi.
+   */
+  public function apiRevokeSubscription(Request $request, string $app_id, string $subscription_id): JsonResponse {
+    if ($error = $this->validateCsrf($request)) {
+      return $error;
+    }
+
+    $identity = $this->getCurrentDeveloperIdentity();
+    try {
+      $this->catalogProvider->revokeSubscription($identity, $app_id, $subscription_id);
+      return $this->noStoreJson(['revoked' => TRUE], 200);
+    }
+    catch (BridgeApiException $e) {
+      return $this->noStoreJson([
+        'code' => $e->getErrorCode(),
+        'message' => $e->getMessage(),
+      ], $e->getStatusCode());
+    }
+    catch (\Throwable $e) {
+      return $this->noStoreJson([
+        'code' => 'INTERNAL_ERROR',
+        'message' => $e->getMessage(),
+      ], 500);
+    }
+  }
+
+  /**
+   * Authenticated proxy endpoint: delete an application via portalapi.
+   */
+  public function apiDeleteApplication(Request $request, string $app_id): JsonResponse {
+    if ($error = $this->validateCsrf($request)) {
+      return $error;
+    }
+
+    $identity = $this->getCurrentDeveloperIdentity();
+    try {
+      $this->catalogProvider->deleteApplication($identity, $app_id);
+      return $this->noStoreJson(['deleted' => TRUE], 200);
+    }
+    catch (BridgeApiException $e) {
+      return $this->noStoreJson([
+        'code' => $e->getErrorCode(),
+        'message' => $e->getMessage(),
+      ], $e->getStatusCode());
+    }
+    catch (\Throwable $e) {
+      return $this->noStoreJson([
+        'code' => 'INTERNAL_ERROR',
+        'message' => $e->getMessage(),
+      ], 500);
+    }
+  }
+
+  /**
+   * Validates the X-CSRF-Token header on state-changing portal proxy requests.
+   */
+  protected function validateCsrf(Request $request): ?JsonResponse {
+    $token = (string) $request->headers->get('X-CSRF-Token', '');
+    if ($token === '' || !$this->csrfToken->validate($token, self::CSRF_TOKEN_VALUE)) {
+      return $this->noStoreJson([
+        'code' => 'INVALID_CSRF_TOKEN',
+        'message' => 'Missing or invalid CSRF token. Please reload the page and try again.',
+      ], 403);
+    }
+    return NULL;
+  }
+
+  /**
+   * Returns a JSON response strictly marked Cache-Control: no-store (ADR-007).
+   */
+  protected function noStoreJson(array $data, int $status = 200): JsonResponse {
+    $response = new JsonResponse($data, $status);
+    $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    $response->headers->set('Pragma', 'no-cache');
+    return $response;
   }
 
 }
