@@ -908,21 +908,38 @@ $settings['migrate_node_migrate_type_classic'] = FALSE;
  */
 
 // Database connection from environment variables (matching .devfile.yaml & OpenShift Secrets).
-$databases['default']['default'] = [
-  'database' => getenv('DB_NAME') ?: 'drupal',
-  'username' => getenv('DB_USER') ?: 'drupal',
-  'password' => getenv('DB_PASS') ?: 'drupal',
-  'prefix' => getenv('DB_PREFIX') ?: '',
-  'host' => getenv('DB_HOST') ?: '127.0.0.1',
-  'port' => getenv('DB_PORT') ?: '3306',
-  'isolation_level' => 'READ COMMITTED',
-  'driver' => 'mysql',
-  'namespace' => 'Drupal\\mysql\\Driver\\Database\\mysql',
-  'autoload' => 'core/modules/mysql/src/Driver/Database/mysql/',
-  'init_commands' => [
-    'isolation_level' => 'SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED',
-  ],
-];
+// Supports both PostgreSQL (DB_DRIVER=pgsql) and MariaDB/MySQL (DB_DRIVER=mysql, default).
+$db_driver = strtolower(getenv('DB_DRIVER') ?: 'mysql');
+if ($db_driver === 'pgsql') {
+  $databases['default']['default'] = [
+    'database' => getenv('DB_NAME') ?: 'drupal',
+    'username' => getenv('DB_USER') ?: 'drupal',
+    'password' => getenv('DB_PASS') ?: 'drupal',
+    'prefix' => getenv('DB_PREFIX') ?: '',
+    'host' => getenv('DB_HOST') ?: '127.0.0.1',
+    'port' => getenv('DB_PORT') ?: '5432',
+    'driver' => 'pgsql',
+    'namespace' => 'Drupal\\pgsql\\Driver\\Database\\pgsql',
+    'autoload' => 'core/modules/pgsql/src/Driver/Database/pgsql/',
+  ];
+}
+else {
+  $databases['default']['default'] = [
+    'database' => getenv('DB_NAME') ?: 'drupal',
+    'username' => getenv('DB_USER') ?: 'drupal',
+    'password' => getenv('DB_PASS') ?: 'drupal',
+    'prefix' => getenv('DB_PREFIX') ?: '',
+    'host' => getenv('DB_HOST') ?: '127.0.0.1',
+    'port' => getenv('DB_PORT') ?: '3306',
+    'isolation_level' => 'READ COMMITTED',
+    'driver' => 'mysql',
+    'namespace' => 'Drupal\\mysql\\Driver\\Database\\mysql',
+    'autoload' => 'core/modules/mysql/src/Driver/Database/mysql/',
+    'init_commands' => [
+      'isolation_level' => 'SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED',
+    ],
+  ];
+}
 
 // Hash salt from environment (set DRUPAL_HASH_SALT via Secret in OpenShift).
 $settings['hash_salt'] = getenv('DRUPAL_HASH_SALT') ?: 'devspaces-local-drupal-gcds-hash-salt-change-in-prod';

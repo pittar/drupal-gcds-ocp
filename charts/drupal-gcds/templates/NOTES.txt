@@ -1,0 +1,25 @@
+Drupal 11 + GCDS External API Developer Portal has been deployed to namespace "{{ include "drupal-gcds.namespace" . }}"!
+
+1. Check rollout status:
+   oc -n {{ include "drupal-gcds.namespace" . }} rollout status deployment/{{ include "drupal-gcds.fullname" . }}
+
+2. Get the portal URL:
+{{- if .Values.route.enabled }}
+   oc -n {{ include "drupal-gcds.namespace" . }} get route {{ include "drupal-gcds.fullname" . }} -o jsonpath='https://{.spec.host}{"\n"}'
+{{- else if .Values.ingress.enabled }}
+   {{- range .Values.ingress.hosts }}
+   http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}
+   {{- end }}
+{{- else }}
+   oc -n {{ include "drupal-gcds.namespace" . }} port-forward svc/{{ include "drupal-gcds.fullname" . }} 8080:{{ .Values.service.port }}
+{{- end }}
+
+3. Useful Drush maintenance commands:
+   oc -n {{ include "drupal-gcds.namespace" . }} exec deploy/{{ include "drupal-gcds.fullname" . }} -- drush status
+   oc -n {{ include "drupal-gcds.namespace" . }} exec deploy/{{ include "drupal-gcds.fullname" . }} -- drush cache:rebuild
+{{- if not .Values.externalSecrets.app.enabled }}
+
+NOTE: Built-in chart Secret "{{ include "drupal-gcds.appSecretName" . }}" is active.
+For production, enable externalSecrets.app.enabled=true (ClusterSecretStore/{{ .Values.externalSecrets.secretStoreRef.name }})
+to manage DB_PASS, DRUPAL_HASH_SALT, KEYCLOAK_CLIENT_SECRET, and RHCL_BRIDGE_TOKEN via External Secrets Operator.
+{{- end }}

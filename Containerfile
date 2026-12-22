@@ -57,7 +57,7 @@ COPY --from=base / /target/
 # Install minimal runtime additions into the hardened base rootfs from signed
 # Red Hat Hardened Images (Hummingbird) repositories:
 #   - bash, coreutils-single: required for RPM scriptlets, start-server.sh, and drush
-#   - php-gd, php-intl, php-cli: Drupal 11 required/recommended extensions + Drush CLI
+#   - php-gd, php-intl, php-cli, php-pgsql: Drupal 11 extensions (PostgreSQL + MariaDB) & Drush CLI
 #   - httpd, mailcap: Apache HTTP Server (mpm_event + mod_proxy_fcgi) and /etc/mime.types
 RUN dnf5 install -y \
       --installroot=/target \
@@ -74,6 +74,7 @@ RUN dnf5 install -y \
       php-gd \
       php-intl \
       php-cli \
+      php-pgsql \
       httpd \
       mailcap \
     && dnf5 clean all --installroot=/target \

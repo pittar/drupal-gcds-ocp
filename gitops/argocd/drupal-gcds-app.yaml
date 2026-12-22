@@ -1,0 +1,55 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: drupal-gcds
+  namespace: openshift-gitops
+  labels:
+    app.kubernetes.io/name: drupal-gcds-devportal
+    app.kubernetes.io/component: runtime
+    app.kubernetes.io/part-of: drupal-gcds-devportal
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/pittar/drupal-gcds-ocp.git
+    targetRevision: main
+    path: charts/drupal-gcds
+    helm:
+      releaseName: drupal-gcds
+      valuesObject:
+        namespace: rhcl-portal
+        route:
+          enabled: true
+          host: drupal-gcds.apps.prime.pitt.ca
+        # Defaults from charts/drupal-gcds/values.yaml already set:
+        #   - image: quay.io/pittar-rhdh/drupal-gcds-devportal:latest
+        #   - postgresql.enabled: true (registry.access.redhat.com/hi/postgresql:18)
+        #   - externalSecrets.imagePullSecret: doppler / QUAYIO_DOCKERCFG
+        #
+        # Uncomment to enable ESO-managed app secrets, Keycloak SSO, and the RHCL Bridge:
+        # externalSecrets:
+        #   app:
+        #     enabled: true
+        # keycloak:
+        #   enabled: true
+        #   baseUrl: https://keycloak.apps.prime.pitt.ca
+        #   realm: homelab
+        #   clientId: drupal
+        # rhclBridge:
+        #   url: http://portalapi.rhcl-portal.svc.cluster.local:8080
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: rhcl-portal
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - RespectIgnoreDifferences=true
+  # Prevents drift on fallback chart-generated Secret when externalSecrets.app.enabled=false
+  ignoreDifferences:
+    - group: ""
+      kind: Secret
+      name: drupal-gcds-secrets
+      jsonPointers:
+        - /data

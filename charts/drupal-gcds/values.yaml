@@ -1,0 +1,306 @@
+# Default values for drupal-gcds.
+# Designed for OpenShift restricted-v2 SCC and Red Hat Hardened Images.
+
+nameOverride: ""
+fullnameOverride: ""
+
+# Target namespace for all deployed resources (defaults to rhcl-portal).
+# Set to "" to inherit Helm's --namespace / .Release.Namespace.
+namespace: rhcl-portal
+
+replicaCount: 1
+
+image:
+  repository: quay.io/pittar-rhdh/drupal-gcds-devportal
+  tag: latest
+  pullPolicy: Always
+
+# Additional existing imagePullSecrets (the optional ESO Quay pull secret below is appended automatically)
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  automountServiceAccountToken: false
+
+# OpenShift restricted-v2 compatible security contexts.
+# Leave podSecurityContext empty on OpenShift so the SCC assigns UID/GID/fsGroup automatically.
+podSecurityContext: {}
+
+securityContext:
+  allowPrivilegeEscalation: false
+  runAsNonRoot: true
+  capabilities:
+    drop:
+      - ALL
+  seccompProfile:
+    type: RuntimeDefault
+
+podAnnotations: {}
+podLabels: {}
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+# OpenShift Route (recommended on OpenShift)
+route:
+  enabled: true
+  host: ""
+  path: ""
+  annotations: {}
+  tls:
+    enabled: true
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+
+# Standard Kubernetes Ingress (optional, disabled by default on OpenShift)
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: drupal-gcds.apps.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+# Startup / readiness / liveness probes on port 8080
+probes:
+  startup:
+    enabled: true
+    path: /
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 24
+  readiness:
+    enabled: true
+    path: /
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+  liveness:
+    enabled: true
+    path: /
+    initialDelaySeconds: 20
+    periodSeconds: 20
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+# Persistent storage for Drupal public and private files
+persistence:
+  files:
+    enabled: true
+    existingClaim: ""
+    storageClassName: ""
+    # Use ReadWriteMany (RWX) if scaling replicaCount > 1
+    accessModes:
+      - ReadWriteOnce
+    size: 5Gi
+  private:
+    enabled: false
+    existingClaim: ""
+    storageClassName: ""
+    accessModes:
+      - ReadWriteOnce
+    size: 2Gi
+
+# Drupal application configuration (non-secret values)
+drupal:
+  siteName: "Drupal GCDS Developer Portal"
+  adminUser: admin
+  adminMail: admin@example.com
+  reverseProxy: true
+  # Comma-separated regexes for Drupal trusted_host_patterns.
+  # Leave empty to use settings.php defaults (^localhost$, ^127\.0\.0\.1$, ^.+\.apps\..+$).
+  trustedHosts: ""
+  tempPath: /tmp
+
+# Keycloak (RHBK 26) OIDC SSO configuration (ADR-005 / ADR-010)
+# Supply KEYCLOAK_CLIENT_SECRET via externalSecrets.app or existingSecret.
+keycloak:
+  enabled: true
+  baseUrl: ""
+  realm: ""
+  clientId: ""
+  tlsVerify: true
+  # Optional explicit prompt override (e.g. "login"); empty = standard SSO
+  prompt: ""
+
+# RHCL Portal Provisioning Bridge (portalapi) configuration (ADR-008 / ADR-010)
+# Supply RHCL_BRIDGE_TOKEN via externalSecrets.app or existingSecret if auth is enabled.
+rhclBridge:
+  url: ""
+  mode: bridge
+  timeout: "5"
+
+# Additional plain environment variables
+extraEnv: []
+# Extra envFrom references (ConfigMaps or Secrets)
+extraEnvFrom: []
+
+# Idempotent Drupal bootstrap initContainer (uses pre-installed drush; no Composer at runtime).
+# On a fresh DB: installs Drupal, imports config/sync, seeds public pages, and rebuilds caches.
+# On an existing DB: runs drush updatedb and cache:rebuild.
+bootstrap:
+  enabled: true
+  dbWaitSeconds: 120
+  runConfigImport: true
+  seedSitePages: true
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+# Scheduled Drupal cron via Kubernetes CronJob
+cron:
+  enabled: true
+  schedule: "*/15 * * * *"
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+
+# Default built-in database: Red Hat Hardened PostgreSQL 18 (includes postgresql-contrib / pg_trgm
+# and OpenShift arbitrary-UID support out of the box).
+# Disable both postgresql.enabled and mariadb.enabled to use externalDatabase instead.
+postgresql:
+  enabled: true
+  image:
+    repository: registry.access.redhat.com/hi/postgresql
+    tag: "18"
+    pullPolicy: IfNotPresent
+  database: drupal
+  user: drupal
+  persistence:
+    enabled: true
+    storageClassName: ""
+    accessModes:
+      - ReadWriteOnce
+    size: 10Gi
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+# Optional built-in MariaDB 10.11 database using Red Hat Hardened Images (set postgresql.enabled=false
+# and mariadb.enabled=true to use MariaDB instead of PostgreSQL).
+mariadb:
+  enabled: false
+  image:
+    repository: registry.access.redhat.com/hi/mariadb
+    tag: "10.11"
+    pullPolicy: IfNotPresent
+  database: drupal
+  user: drupal
+  persistence:
+    enabled: true
+    storageClassName: ""
+    accessModes:
+      - ReadWriteOnce
+    size: 10Gi
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+# External PostgreSQL or MariaDB/MySQL database (used when postgresql.enabled=false and mariadb.enabled=false)
+externalDatabase:
+  # Supported drivers: "pgsql" or "mysql"
+  driver: pgsql
+  host: ""
+  port: "5432"
+  database: drupal
+  user: drupal
+
+# Secret management (ADR-010)
+# Priority order for application runtime secrets:
+#   1. externalSecrets.app.enabled=true  -> synced by External Secrets Operator (ESO)
+#   2. secrets.existingSecret != ""      -> user-managed Kubernetes Secret
+#   3. fallback chart-managed Secret     -> convenient for dev/demo installs
+secrets:
+  existingSecret: ""
+  # Used only when externalSecrets.app.enabled=false and existingSecret=""
+  # Leave values empty to auto-generate stable random credentials on install.
+  dbPassword: ""
+  dbRootPassword: ""
+  drupalHashSalt: ""
+  drupalAdminPass: ""
+  keycloakClientSecret: ""
+  rhclBridgeToken: ""
+
+# External Secrets Operator (external-secrets.io/v1) integration
+externalSecrets:
+  secretStoreRef:
+    name: doppler
+    kind: ClusterSecretStore
+  refreshInterval: 1h
+
+  # Pull credentials for private Quay.io repositories
+  imagePullSecret:
+    enabled: true
+    name: quay-io-credentials
+    remoteRefKey: QUAYIO_DOCKERCFG
+    decodingStrategy: Auto
+
+  # Runtime application secrets (DB_PASS, DB_ROOT_PASS, DRUPAL_HASH_SALT, DRUPAL_ADMIN_PASS, KEYCLOAK_CLIENT_SECRET, RHCL_BRIDGE_TOKEN)
+  app:
+    enabled: false
+    name: ""
+    # Map Kubernetes Secret keys to remote provider keys in Doppler / your SecretStore
+    data:
+      - secretKey: DB_PASS
+        remoteRef:
+          key: DRUPAL_DB_PASS
+      - secretKey: DB_ROOT_PASS
+        remoteRef:
+          key: DRUPAL_DB_ROOT_PASS
+      - secretKey: DRUPAL_HASH_SALT
+        remoteRef:
+          key: DRUPAL_HASH_SALT
+      - secretKey: DRUPAL_ADMIN_PASS
+        remoteRef:
+          key: DRUPAL_ADMIN_PASS
+      - secretKey: KEYCLOAK_CLIENT_SECRET
+        remoteRef:
+          key: KEYCLOAK_CLIENT_SECRET
+      - secretKey: RHCL_BRIDGE_TOKEN
+        remoteRef:
+          key: RHCL_BRIDGE_TOKEN
+
+# Optional OpenShift-aware NetworkPolicy
+networkPolicy:
+  enabled: false
+  ingressNamespaceSelector:
+    network.openshift.io/policy-group: ingress
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

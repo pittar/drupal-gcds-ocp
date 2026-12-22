@@ -1,0 +1,14 @@
+{{- if .Values.postgresql.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-postgresql-init" (include "drupal-gcds.fullname" .) }}
+  namespace: {{ include "drupal-gcds.namespace" . }}
+  labels:
+    {{- include "drupal-gcds.labels" . | nindent 4 }}
+    app.kubernetes.io/component: database
+data:
+  01-enable-pg-trgm.sql: |
+    -- Required by Drupal 11 PostgreSQL database driver
+    CREATE EXTENSION IF NOT EXISTS pg_trgm;
+{{- end }}

@@ -1,0 +1,88 @@
+{{- if .Values.cron.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ printf "%s-cron" (include "drupal-gcds.fullname" .) }}
+  namespace: {{ include "drupal-gcds.namespace" . }}
+  labels:
+    {{- include "drupal-gcds.labels" . | nindent 4 }}
+    app.kubernetes.io/component: cron
+spec:
+  schedule: {{ .Values.cron.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: {{ .Values.cron.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.cron.failedJobsHistoryLimit }}
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            {{- include "drupal-gcds.selectorLabels" . | nindent 12 }}
+            app.kubernetes.io/component: cron
+        spec:
+          serviceAccountName: {{ include "drupal-gcds.serviceAccountName" . }}
+          {{- if or .Values.externalSecrets.imagePullSecret.enabled .Values.imagePullSecrets }}
+          imagePullSecrets:
+            {{- if .Values.externalSecrets.imagePullSecret.enabled }}
+            - name: {{ .Values.externalSecrets.imagePullSecret.name }}
+            {{- end }}
+            {{- with .Values.imagePullSecrets }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- end }}
+          {{- with .Values.podSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if and .Values.persistence.files.enabled (has "ReadWriteOnce" .Values.persistence.files.accessModes) }}
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      {{- include "drupal-gcds.selectorLabels" . | nindent 22 }}
+                  topologyKey: kubernetes.io/hostname
+          {{- end }}
+          restartPolicy: OnFailure
+          containers:
+            - name: drush-cron
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              securityContext:
+                {{- toYaml .Values.securityContext | nindent 16 }}
+              command:
+                - /var/www/html/vendor/bin/drush
+                - cron
+              env:
+                {{- include "drupal-gcds.env" . | nindent 16 }}
+              {{- with .Values.extraEnvFrom }}
+              envFrom:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+              resources:
+                {{- toYaml .Values.cron.resources | nindent 16 }}
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+                {{- if .Values.persistence.files.enabled }}
+                - name: drupal-files
+                  mountPath: /var/www/html/web/sites/default/files
+                {{- end }}
+                {{- if .Values.persistence.private.enabled }}
+                - name: drupal-private
+                  mountPath: /var/www/html/web/sites/default/private
+                {{- end }}
+          volumes:
+            - name: tmp
+              emptyDir: {}
+            {{- if .Values.persistence.files.enabled }}
+            - name: drupal-files
+              persistentVolumeClaim:
+                claimName: {{ include "drupal-gcds.filesClaimName" . }}
+            {{- end }}
+            {{- if .Values.persistence.private.enabled }}
+            - name: drupal-private
+              persistentVolumeClaim:
+                claimName: {{ include "drupal-gcds.privateClaimName" . }}
+            {{- end }}
+{{- end }}

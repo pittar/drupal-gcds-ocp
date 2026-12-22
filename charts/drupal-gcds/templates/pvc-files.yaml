@@ -1,0 +1,18 @@
+{{- if and .Values.persistence.files.enabled (not .Values.persistence.files.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "drupal-gcds.filesClaimName" . }}
+  namespace: {{ include "drupal-gcds.namespace" . }}
+  labels:
+    {{- include "drupal-gcds.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    {{- toYaml .Values.persistence.files.accessModes | nindent 4 }}
+  {{- if .Values.persistence.files.storageClassName }}
+  storageClassName: {{ .Values.persistence.files.storageClassName | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.files.size }}
+{{- end }}

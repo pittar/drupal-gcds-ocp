@@ -1,0 +1,19 @@
+{{- if and .Values.mariadb.enabled (not .Values.postgresql.enabled) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ printf "%s-mariadb" (include "drupal-gcds.fullname" .) }}
+  namespace: {{ include "drupal-gcds.namespace" . }}
+  labels:
+    {{- include "drupal-gcds.labels" . | nindent 4 }}
+    app.kubernetes.io/component: database
+spec:
+  type: ClusterIP
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: mysql
+      protocol: TCP
+  selector:
+    {{- include "drupal-gcds.dbSelectorLabels" . | nindent 4 }}
+{{- end }}

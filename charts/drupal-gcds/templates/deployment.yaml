@@ -1,0 +1,288 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "drupal-gcds.fullname" . }}
+  namespace: {{ include "drupal-gcds.namespace" . }}
+  labels:
+    {{- include "drupal-gcds.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  {{- if and .Values.persistence.files.enabled (has "ReadWriteOnce" .Values.persistence.files.accessModes) }}
+  strategy:
+    type: Recreate
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "drupal-gcds.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "drupal-gcds.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/part-of: drupal-gcds-devportal
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "drupal-gcds.serviceAccountName" . }}
+      {{- if or .Values.externalSecrets.imagePullSecret.enabled .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- if .Values.externalSecrets.imagePullSecret.enabled }}
+        - name: {{ .Values.externalSecrets.imagePullSecret.name }}
+        {{- end }}
+        {{- with .Values.imagePullSecrets }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- end }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.bootstrap.enabled }}
+      initContainers:
+        - name: drupal-bootstrap
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          command:
+            - /usr/bin/php
+            - -r
+            - |
+              $driver = strtolower(getenv('DB_DRIVER') ?: 'pgsql');
+              $host = getenv('DB_HOST') ?: '127.0.0.1';
+              $port = getenv('DB_PORT') ?: ($driver === 'pgsql' ? '5432' : '3306');
+              $name = getenv('DB_NAME') ?: 'drupal';
+              $user = getenv('DB_USER') ?: 'drupal';
+              $pass = getenv('DB_PASS') ?: '';
+              $wait = (int) (getenv('BOOTSTRAP_DB_WAIT') ?: 120);
+              $dsn = ($driver === 'pgsql')
+                ? "pgsql:host={$host};port={$port};dbname={$name}"
+                : "mysql:host={$host};port={$port};dbname={$name}";
+
+              echo "==> Waiting for {$driver} ({$host}:{$port}/{$name})...\n";
+              $pdo = null;
+              for ($i = 1; $i <= $wait; $i++) {
+                try {
+                  $pdo = new PDO($dsn, $user, $pass, [
+                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                    PDO::ATTR_TIMEOUT => 3,
+                  ]);
+                  echo "Connected to {$driver} " . $pdo->getAttribute(PDO::ATTR_SERVER_VERSION) . "\n";
+                  break;
+                } catch (Throwable $e) {
+                  if ($i === $wait) {
+                    fwrite(STDERR, "ERROR: Could not connect to {$driver} after {$wait}s: " . $e->getMessage() . "\n");
+                    exit(1);
+                  }
+                  sleep(1);
+                }
+              }
+
+              $run = function (string $cmd): int {
+                echo "+ {$cmd}\n";
+                passthru($cmd, $code);
+                return $code;
+              };
+
+              // Advisory lock prevents concurrent replicas from racing during first-time install
+              if ($driver === 'pgsql') {
+                $pdo->exec('SELECT pg_advisory_lock(842910421)');
+                $pdo->exec('CREATE EXTENSION IF NOT EXISTS pg_trgm');
+              } else {
+                $locked = (int) $pdo->query("SELECT GET_LOCK('drupal_gcds_bootstrap', 180)")->fetchColumn();
+                if ($locked !== 1) {
+                  fwrite(STDERR, "ERROR: Could not acquire MariaDB bootstrap lock.\n");
+                  exit(1);
+                }
+              }
+
+              try {
+                chdir('/var/www/html');
+                $statusOut = [];
+                $statusCode = 0;
+                exec('/var/www/html/vendor/bin/drush status --field=bootstrap 2>/dev/null', $statusOut, $statusCode);
+                $bootstrapped = ($statusCode === 0 && str_contains(implode("\n", $statusOut), 'Successful'));
+
+                if ($bootstrapped) {
+                  echo "==> Existing Drupal installation detected. Running updatedb and cache:rebuild...\n";
+                  if ($run('/var/www/html/vendor/bin/drush updatedb --yes') !== 0) exit(1);
+                  if ($run('/var/www/html/vendor/bin/drush cache:rebuild') !== 0) exit(1);
+                } else {
+                  echo "==> Fresh database detected. Installing Drupal 11 + GCDS ({$driver})...\n";
+                  $siteName = escapeshellarg(getenv('DRUPAL_SITE_NAME') ?: 'Drupal GCDS Developer Portal');
+                  $adminUser = escapeshellarg(getenv('DRUPAL_ADMIN_USER') ?: 'admin');
+                  $adminPass = escapeshellarg(getenv('DRUPAL_ADMIN_PASS') ?: 'admin');
+                  $adminMail = escapeshellarg(getenv('DRUPAL_ADMIN_MAIL') ?: 'admin@example.com');
+                  $cmd = "/var/www/html/vendor/bin/drush site:install standard --site-name={$siteName} --account-name={$adminUser} --account-pass={$adminPass} --account-mail={$adminMail} --yes";
+                  if ($run($cmd) !== 0) exit(1);
+
+                  if (getenv('BOOTSTRAP_CONFIG_IMPORT') !== '0' && is_file('/var/www/html/config/sync/system.site.yml')) {
+                    $siteYml = file_get_contents('/var/www/html/config/sync/system.site.yml');
+                    if (preg_match('/^uuid:\s*(\S+)/m', $siteYml, $m)) {
+                      $uuid = escapeshellarg($m[1]);
+                      if ($run("/var/www/html/vendor/bin/drush config:set system.site uuid {$uuid} --yes") !== 0) exit(1);
+                    }
+                    $syncDir = '/var/www/html/config/sync';
+                    // Align database driver module in core.extension.yml when importing into PostgreSQL
+                    if ($driver === 'pgsql') {
+                      $syncDir = '/tmp/drupal-config-sync';
+                      @mkdir($syncDir, 0770, true);
+                      foreach (glob('/var/www/html/config/sync/*') as $src) {
+                        if (is_file($src)) {
+                          copy($src, $syncDir . '/' . basename($src));
+                        }
+                      }
+                      $extFile = $syncDir . '/core.extension.yml';
+                      if (is_file($extFile)) {
+                        $extContent = file_get_contents($extFile);
+                        $extContent = preg_replace('/^  mysql:\s*0\r?\n/m', '', $extContent);
+                        if (!preg_match('/^  pgsql:\s*0/m', $extContent)) {
+                          $extContent = preg_replace('/^(  path:\s*0)/m', "  pgsql: 0\n$1", $extContent, 1);
+                        }
+                        file_put_contents($extFile, $extContent);
+                      }
+                    }
+                    $syncArg = escapeshellarg($syncDir);
+                    if ($run("/var/www/html/vendor/bin/drush config:import --source={$syncArg} --yes") !== 0) exit(1);
+                  }
+
+                  if (getenv('BOOTSTRAP_SEED_PAGES') !== '0' && is_file('/var/www/html/scripts/seed-site-pages.php')) {
+                    if ($run('/var/www/html/vendor/bin/drush php:script scripts/seed-site-pages.php') !== 0) exit(1);
+                  }
+
+                  if ($run('/var/www/html/vendor/bin/drush cache:rebuild') !== 0) exit(1);
+                }
+                echo "==> Drupal bootstrap complete.\n";
+              } finally {
+                if ($driver === 'pgsql') {
+                  $pdo->exec('SELECT pg_advisory_unlock(842910421)');
+                } else {
+                  $pdo->query("SELECT RELEASE_LOCK('drupal_gcds_bootstrap')");
+                }
+              }
+          env:
+            {{- include "drupal-gcds.env" . | nindent 12 }}
+            - name: DRUPAL_SITE_NAME
+              value: {{ .Values.drupal.siteName | quote }}
+            - name: DRUPAL_ADMIN_USER
+              value: {{ .Values.drupal.adminUser | quote }}
+            - name: DRUPAL_ADMIN_MAIL
+              value: {{ .Values.drupal.adminMail | quote }}
+            - name: DRUPAL_ADMIN_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "drupal-gcds.appSecretName" . }}
+                  key: DRUPAL_ADMIN_PASS
+                  optional: true
+            - name: BOOTSTRAP_DB_WAIT
+              value: {{ .Values.bootstrap.dbWaitSeconds | quote }}
+            - name: BOOTSTRAP_CONFIG_IMPORT
+              value: {{ ternary "1" "0" .Values.bootstrap.runConfigImport | quote }}
+            - name: BOOTSTRAP_SEED_PAGES
+              value: {{ ternary "1" "0" .Values.bootstrap.seedSitePages | quote }}
+          {{- with .Values.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.bootstrap.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.persistence.files.enabled }}
+            - name: drupal-files
+              mountPath: /var/www/html/web/sites/default/files
+            {{- end }}
+            {{- if .Values.persistence.private.enabled }}
+            - name: drupal-private
+              mountPath: /var/www/html/web/sites/default/private
+            {{- end }}
+      {{- end }}
+      containers:
+        - name: drupal
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            {{- include "drupal-gcds.env" . | nindent 12 }}
+          {{- with .Values.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if .Values.probes.startup.enabled }}
+          startupProbe:
+            httpGet:
+              path: {{ .Values.probes.startup.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.probes.startup.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.startup.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.startup.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.startup.failureThreshold }}
+          {{- end }}
+          {{- if .Values.probes.readiness.enabled }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.probes.readiness.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.probes.readiness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+          {{- end }}
+          {{- if .Values.probes.liveness.enabled }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.probes.liveness.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.probes.liveness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.persistence.files.enabled }}
+            - name: drupal-files
+              mountPath: /var/www/html/web/sites/default/files
+            {{- end }}
+            {{- if .Values.persistence.private.enabled }}
+            - name: drupal-private
+              mountPath: /var/www/html/web/sites/default/private
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- if .Values.persistence.files.enabled }}
+        - name: drupal-files
+          persistentVolumeClaim:
+            claimName: {{ include "drupal-gcds.filesClaimName" . }}
+        {{- end }}
+        {{- if .Values.persistence.private.enabled }}
+        - name: drupal-private
+          persistentVolumeClaim:
+            claimName: {{ include "drupal-gcds.privateClaimName" . }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

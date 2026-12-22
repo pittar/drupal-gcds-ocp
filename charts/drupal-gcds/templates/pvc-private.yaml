@@ -1,0 +1,18 @@
+{{- if and .Values.persistence.private.enabled (not .Values.persistence.private.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "drupal-gcds.privateClaimName" . }}
+  namespace: {{ include "drupal-gcds.namespace" . }}
+  labels:
+    {{- include "drupal-gcds.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    {{- toYaml .Values.persistence.private.accessModes | nindent 4 }}
+  {{- if .Values.persistence.private.storageClassName }}
+  storageClassName: {{ .Values.persistence.private.storageClassName | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.private.size }}
+{{- end }}
