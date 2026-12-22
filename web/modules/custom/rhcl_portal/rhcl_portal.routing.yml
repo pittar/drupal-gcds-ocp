@@ -5,6 +5,8 @@ rhcl_portal.catalog:
     _title: 'API Developer Portal'
   requirements:
     _access: 'TRUE'
+  options:
+    no_cache: 'TRUE'
 
 rhcl_portal.api_detail:
   path: '/developer-portal/apis/{slug}'
@@ -14,6 +16,8 @@ rhcl_portal.api_detail:
   requirements:
     _access: 'TRUE'
     slug: '[a-z0-9._-]+'
+  options:
+    no_cache: 'TRUE'
 
 rhcl_portal.my_apps:
   path: '/developer-portal/my-apps'
@@ -22,6 +26,8 @@ rhcl_portal.my_apps:
     _title: 'My Applications'
   requirements:
     _access: 'TRUE'
+  options:
+    no_cache: 'TRUE'
 
 rhcl_portal.sign_in:
   path: '/developer-portal/sign-in'
@@ -30,6 +36,8 @@ rhcl_portal.sign_in:
     _title: 'Sign in to the Developer Portal'
   requirements:
     _access: 'TRUE'
+  options:
+    no_cache: 'TRUE'
 
 rhcl_portal.login:
   path: '/developer-portal/login'
@@ -37,6 +45,8 @@ rhcl_portal.login:
     _controller: '\Drupal\rhcl_portal\Controller\DeveloperPortalController::login'
   requirements:
     _access: 'TRUE'
+  options:
+    no_cache: 'TRUE'
 
 rhcl_portal.api.subscribe:
   path: '/developer-portal/api/subscriptions'
