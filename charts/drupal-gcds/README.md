@@ -11,6 +11,7 @@ Standard Helm v2 chart for deploying the **Drupal 11 + Government of Canada Desi
 | **Database** | Red Hat Hardened PostgreSQL 18 (`registry.access.redhat.com/hi/postgresql:18`, with `pg_trgm` enabled) |
 | **Alternative DB** | Optional Red Hat Hardened MariaDB 10.11 (`registry.access.redhat.com/hi/mariadb:10.11`) or `externalDatabase` |
 | **Registry Pull Auth** | `ExternalSecret` `quay-io-credentials` (`ClusterSecretStore/doppler`, key `QUAYIO_DOCKERCFG`) |
+| **Keycloak SSO** | `https://keycloak.apps.prime.pitt.ca` (realm `homelab`, client `drupal`) with `ExternalSecret` `drupal-gcds-keycloak` (`ClusterSecretStore/doppler`, key `DRUPAL_KEYCLOAK_CLIENT_SECRET`) |
 | **RHCL Bridge API** | `https://api.rhcl.prime.pitt.ca` with `ExternalSecret` `drupal-gcds-rhcl-bridge` (`ClusterSecretStore/doppler`, key `RHCL_BRIDGE_TOKEN`) |
 | **Ingress / Exposure** | OpenShift `Route` (edge TLS + HTTP-to-HTTPS redirect) |
 | **Bootstrap** | Idempotent `drupal-bootstrap` `initContainer` (`drush site:install` + `config:import` + `seed-site-pages.php` on fresh DB; `updatedb` + `cr` on restarts) |
@@ -72,8 +73,9 @@ helm upgrade --install drupal-gcds ./charts/drupal-gcds \
 | `bootstrap.enabled` | `true` | Run idempotent `drupal-bootstrap` `initContainer` on startup |
 | `cron.enabled` | `true` | Create `CronJob` running `drush cron` every 15 minutes |
 | `externalSecrets.imagePullSecret.enabled` | `true` | Sync `QUAYIO_DOCKERCFG` from `ClusterSecretStore/doppler` |
+| `externalSecrets.keycloak.enabled` | `true` | Sync `DRUPAL_KEYCLOAK_CLIENT_SECRET` from `ClusterSecretStore/doppler` into `drupal-gcds-keycloak` |
 | `externalSecrets.rhclBridge.enabled` | `true` | Sync `RHCL_BRIDGE_TOKEN` from `ClusterSecretStore/doppler` into `drupal-gcds-rhcl-bridge` |
-| `externalSecrets.app.enabled` | `false` | Sync app secrets (`DB_PASS`, `DRUPAL_HASH_SALT`, `KEYCLOAK_CLIENT_SECRET`, etc.) via ESO |
-| `keycloak.baseUrl` / `realm` / `clientId` | `""` | Keycloak (RHBK 26) OIDC SSO settings |
+| `externalSecrets.app.enabled` | `false` | Sync app secrets (`DB_PASS`, `DRUPAL_HASH_SALT`, `DRUPAL_ADMIN_PASS`, etc.) via ESO |
+| `keycloak.baseUrl` / `realm` / `clientId` | `https://keycloak.apps.prime.pitt.ca` / `homelab` / `drupal` | Keycloak (RHBK 26) OIDC SSO settings |
 | `rhclBridge.url` | `https://api.rhcl.prime.pitt.ca` | Base URL of the `portalapi` Provisioning Bridge (via Connectivity Link) |
 | `networkPolicy.enabled` | `false` | Restrict ingress to OpenShift router + Drupal-to-DB |

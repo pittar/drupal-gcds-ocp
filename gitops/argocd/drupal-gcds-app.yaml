@@ -20,9 +20,17 @@ spec:
         route:
           enabled: true
           host: drupal-gcds.apps.prime.pitt.ca
+        keycloak:
+          enabled: true
+          baseUrl: https://keycloak.apps.prime.pitt.ca
+          realm: homelab
+          clientId: drupal
         rhclBridge:
           url: https://api.rhcl.prime.pitt.ca
         externalSecrets:
+          keycloak:
+            enabled: true
+            remoteRefKey: DRUPAL_KEYCLOAK_CLIENT_SECRET
           rhclBridge:
             enabled: true
             remoteRefKey: RHCL_BRIDGE_TOKEN
@@ -30,17 +38,13 @@ spec:
         #   - image: quay.io/pittar-rhdh/drupal-gcds-devportal:latest
         #   - postgresql.enabled: true (registry.access.redhat.com/hi/postgresql:18)
         #   - externalSecrets.imagePullSecret: doppler / QUAYIO_DOCKERCFG
+        #   - externalSecrets.keycloak: doppler / DRUPAL_KEYCLOAK_CLIENT_SECRET
         #   - externalSecrets.rhclBridge: doppler / RHCL_BRIDGE_TOKEN
         #
-        # Uncomment to enable full ESO-managed app secrets and Keycloak SSO:
+        # Uncomment to enable full ESO-managed app secrets (DB/admin/hash salt):
         # externalSecrets:
         #   app:
         #     enabled: true
-        # keycloak:
-        #   enabled: true
-        #   baseUrl: https://keycloak.apps.prime.pitt.ca
-        #   realm: homelab
-        #   clientId: drupal
   destination:
     server: https://kubernetes.default.svc
     namespace: rhcl-portal

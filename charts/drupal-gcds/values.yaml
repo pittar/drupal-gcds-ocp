@@ -130,12 +130,12 @@ drupal:
   tempPath: /tmp
 
 # Keycloak (RHBK 26) OIDC SSO configuration (ADR-005 / ADR-010)
-# Supply KEYCLOAK_CLIENT_SECRET via externalSecrets.app or existingSecret.
+# KEYCLOAK_CLIENT_SECRET is synced via externalSecrets.keycloak (or externalSecrets.app / existingSecret).
 keycloak:
   enabled: true
-  baseUrl: ""
-  realm: ""
-  clientId: ""
+  baseUrl: "https://keycloak.apps.prime.pitt.ca"
+  realm: "homelab"
+  clientId: "drupal"
   tlsVerify: true
   # Optional explicit prompt override (e.g. "login"); empty = standard SSO
   prompt: ""
@@ -277,6 +277,12 @@ externalSecrets:
     name: ""
     remoteRefKey: RHCL_BRIDGE_TOKEN
 
+  # Dedicated ExternalSecret for Keycloak OIDC client secret (KEYCLOAK_CLIENT_SECRET)
+  keycloak:
+    enabled: true
+    name: ""
+    remoteRefKey: DRUPAL_KEYCLOAK_CLIENT_SECRET
+
   # Runtime application secrets (DB_PASS, DB_ROOT_PASS, DRUPAL_HASH_SALT, DRUPAL_ADMIN_PASS, KEYCLOAK_CLIENT_SECRET, RHCL_BRIDGE_TOKEN)
   app:
     enabled: false
@@ -297,7 +303,7 @@ externalSecrets:
           key: DRUPAL_ADMIN_PASS
       - secretKey: KEYCLOAK_CLIENT_SECRET
         remoteRef:
-          key: KEYCLOAK_CLIENT_SECRET
+          key: DRUPAL_KEYCLOAK_CLIENT_SECRET
       - secretKey: RHCL_BRIDGE_TOKEN
         remoteRef:
           key: RHCL_BRIDGE_TOKEN

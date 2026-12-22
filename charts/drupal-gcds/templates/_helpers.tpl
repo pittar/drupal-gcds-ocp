@@ -104,6 +104,19 @@ otherwise falls back to the main application Secret.
 {{- end }}
 
 {{/*
+Keycloak OIDC client secret name.
+Uses the dedicated ESO-managed Secret when externalSecrets.keycloak.enabled=true,
+otherwise falls back to the main application Secret.
+*/}}
+{{- define "drupal-gcds.keycloakSecretName" -}}
+{{- if .Values.externalSecrets.keycloak.enabled }}
+{{- default (printf "%s-keycloak" (include "drupal-gcds.fullname" .)) .Values.externalSecrets.keycloak.name }}
+{{- else }}
+{{- include "drupal-gcds.appSecretName" . }}
+{{- end }}
+{{- end }}
+
+{{/*
 Database driver, host, port, name, and user helpers.
 Priority: postgresql.enabled > mariadb.enabled > externalDatabase.
 */}}
@@ -223,9 +236,9 @@ Shared Drupal environment variables (used by main container, bootstrap initConta
 - name: KEYCLOAK_CLIENT_SECRET
   valueFrom:
     secretKeyRef:
-      name: {{ include "drupal-gcds.appSecretName" . }}
+      name: {{ include "drupal-gcds.keycloakSecretName" . }}
       key: KEYCLOAK_CLIENT_SECRET
-      optional: true
+      optional: {{ not .Values.externalSecrets.keycloak.enabled }}
 - name: KEYCLOAK_TLS_VERIFY
   value: {{ ternary "1" "0" .Values.keycloak.tlsVerify | quote }}
 {{- if .Values.keycloak.prompt }}
