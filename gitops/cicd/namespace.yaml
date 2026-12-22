@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: drupal-gcds-cicd
+  labels:
+    app.kubernetes.io/name: drupal-gcds-devportal
+    app.kubernetes.io/component: cicd
+    app.kubernetes.io/part-of: drupal-gcds-devportal

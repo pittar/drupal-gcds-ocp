@@ -24,6 +24,7 @@ This is a **living document** recording the key architectural, technology, secur
 | [ADR-009](#adr-009-configuration-as-code-configsync--idempotent-workspace-scripts) | Configuration-as-Code (`config/sync/`) & Idempotent Workspace Scripts | Accepted | 2026-12-19 |
 | [ADR-010](#adr-010-secret-management-via-external-secrets-operator-eso-as-environment-variables) | Secret Management via External Secrets Operator (ESO) as Env Vars | Accepted | 2026-12-19 |
 | [ADR-011](#adr-011-label-driven-rhcl-namespace-discovery--least-privilege-bridge-rbac) | Label-Driven RHCL Namespace Discovery & Least-Privilege Bridge RBAC | Accepted | 2026-12-20 |
+| [ADR-012](#adr-012-red-hat-hardened-images--gitops-tekton-build-pipeline) | Red Hat Hardened Images & GitOps Tekton Build Pipeline | Accepted | 2026-12-22 |
 
 ---
 
@@ -187,6 +188,27 @@ This is a **living document** recording the key architectural, technology, secur
 - **Consequences**:
   - Onboarding a new API namespace via GitOps is a self-contained two-step pattern: add label `portal.rhcl.io/external-catalog: "true"` on the `Namespace` and add a `RoleBinding` granting `ServiceAccount/portalapi` the `portalapi-catalog-reader` `ClusterRole` (see `portalapi/manifests/rbac/rolebinding-api-namespace-example.yaml`).
   - `portalapi` must gracefully handle and log `403 Forbidden` if a namespace carries the discovery label before its `RoleBinding` has been applied.
+
+---
+
+## ADR-012: Red Hat Hardened Images & GitOps Tekton Build Pipeline
+
+- **Status**: Accepted (2026-12-22)
+- **Context**: Containerizing Drupal 11 + GCDS for OpenShift requires a minimal-CVE, CIS-hardened runtime image compatible with OpenShift's `restricted-v2` SCC (arbitrary non-root UID, GID 0, port `8080`) and a declarative GitOps CI/CD build workflow pushing to `quay.io/pittar/drupal-gcds-devportal:latest`.
+- **Decision**:
+  - Base the root `Containerfile` on **Red Hat Hardened Images** (`registry.access.redhat.com/hi/php:8.5-fpm` and `registry.access.redhat.com/hi/php:8.5-fpm-builder`) using Red Hat's documented multi-stage `dnf5 --installroot` customization pattern.
+    - All Drupal `11.5.1` and contributed packages in `composer.lock` support PHP `8.5`.
+    - Stage 2 (`app-builder`) runs `composer install --no-dev --optimize-autoloader` with `php-gd` installed so all platform requirements are verified at build time.
+    - Stage 3 (`rootfs-builder`) layers only the minimal hardened Hummingbird RPMs needed for an all-in-one port-`8080` Drupal container (`bash`, `coreutils-single`, `php-gd`, `php-intl`, `php-cli`, `httpd`, `mailcap`) onto `hi/php:8.5-fpm`, strips package caches/docs/man pages, and copies the result into `FROM scratch` (no `dnf5` or `composer` in the final runtime image, `USER 65532`).
+  - Place declarative GitOps CI/CD manifests in `gitops/cicd/` (plus an OpenShift GitOps `Application` in `gitops/argocd/`) targeting a dedicated `drupal-gcds-cicd` namespace:
+    - `ExternalSecret` (`external-secrets.io/v1`) syncs `QUAYIO_DOCKERCFG` from `ClusterSecretStore/doppler` into a `kubernetes.io/dockerconfigjson` Secret (`quay-io-credentials`).
+    - OpenShift Pipelines (`tekton.dev/v1`) `Pipeline` (`drupal-gcds-build`) resolves `git-clone` and `buildah` from `openshift-pipelines` via the Tekton `cluster` resolver (replacing deprecated `ClusterTask`) and binds `quay-io-credentials` via Buildah's `dockerconfig` workspace.
+- **Alternatives Considered**:
+  - *Traditional UBI 9 PHP + HTTPD image*: Larger attack surface and higher baseline CVE count than Red Hat Hardened Images.
+  - *Two-container split (`hi/php:8.5-fpm` distroless + `hi/httpd:2.4` sidecar)*: Eliminates shell from PHP-FPM, but requires an extra initContainer/shared volume to serve Drupal's static assets and `.htaccess` from `httpd` and adds deployment complexity; can be adopted later if strict zero-shell distroless compliance is mandated.
+- **Consequences**:
+  - `scripts/start-server.sh` dynamically resolves `httpd` and `php-fpm` across `/usr/bin` (Hummingbird) and `/usr/sbin` (RHEL 9 Dev Spaces), and `server/php-fpm.conf` sets `systemd_interval = 0` for clean container startup.
+  - Triggering builds is manual via `oc create -f gitops/cicd/pipelinerun.yaml` (or OpenShift Console / `tkn`), keeping immutable `PipelineRun` objects out of Argo CD sync drift.
 
 ---
 

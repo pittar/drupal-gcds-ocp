@@ -1,0 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: drupal-gcds-cicd
+  namespace: openshift-gitops
+  labels:
+    app.kubernetes.io/name: drupal-gcds-devportal
+    app.kubernetes.io/component: cicd
+    app.kubernetes.io/part-of: drupal-gcds-devportal
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/pittar/drupal-gcds-ocp.git
+    targetRevision: main
+    path: gitops/cicd
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: drupal-gcds-cicd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

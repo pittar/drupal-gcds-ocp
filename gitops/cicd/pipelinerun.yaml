@@ -1,0 +1,40 @@
+# Standalone PipelineRun template (not included in kustomization.yaml).
+# Trigger a build with:
+#   oc create -f gitops/cicd/pipelinerun.yaml
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: drupal-gcds-build-
+  namespace: drupal-gcds-cicd
+  labels:
+    app.kubernetes.io/name: drupal-gcds-devportal
+    app.kubernetes.io/component: cicd
+    app.kubernetes.io/part-of: drupal-gcds-devportal
+spec:
+  pipelineRef:
+    name: drupal-gcds-build
+  taskRunTemplate:
+    serviceAccountName: pipeline
+  params:
+    - name: git-url
+      value: https://github.com/pittar/drupal-gcds-ocp.git
+    - name: git-revision
+      value: main
+    - name: image-name
+      value: quay.io/pittar/drupal-gcds-devportal:latest
+    - name: dockerfile
+      value: ./Containerfile
+    - name: context
+      value: .
+  workspaces:
+    - name: shared-workspace
+      volumeClaimTemplate:
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 2Gi
+    - name: dockerconfig
+      secret:
+        secretName: quay-io-credentials

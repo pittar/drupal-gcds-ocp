@@ -1,0 +1,30 @@
+# Version control & workspace metadata
+.git/
+.gitignore
+.gitattributes
+.editorconfig
+.devfile.yaml
+.devfile.old
+
+# Documentation & GitOps manifests (not needed inside the runtime container)
+*.md
+gitops/
+
+# Composer dependencies & Drupal scaffolded files (installed cleanly during build)
+vendor/
+web/core/
+web/modules/contrib/
+web/themes/contrib/
+web/profiles/contrib/
+web/libraries/
+drush/Commands/contrib/
+recipes/
+
+# Local runtime state & secrets (never bake into image)
+web/sites/*/files/
+web/sites/*/private/
+web/sites/*/settings.local.php
+web/sites/*/services.local.yml
+logs/
+*.log
+*.pid
