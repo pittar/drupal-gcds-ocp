@@ -141,9 +141,10 @@ keycloak:
   prompt: ""
 
 # RHCL Portal Provisioning Bridge (portalapi) configuration (ADR-008 / ADR-010)
-# Supply RHCL_BRIDGE_TOKEN via externalSecrets.app or existingSecret if auth is enabled.
+# Base URL without /api/v1 (BridgeApiCatalogProvider appends /api/v1/...).
+# RHCL_BRIDGE_TOKEN is synced via externalSecrets.rhclBridge (or externalSecrets.app / existingSecret).
 rhclBridge:
-  url: ""
+  url: "https://api.rhcl.prime.pitt.ca"
   mode: bridge
   timeout: "5"
 
@@ -269,6 +270,12 @@ externalSecrets:
     name: quay-io-credentials
     remoteRefKey: QUAYIO_DOCKERCFG
     decodingStrategy: Auto
+
+  # Dedicated ExternalSecret for RHCL Portal Provisioning Bridge Bearer token (RHCL_BRIDGE_TOKEN)
+  rhclBridge:
+    enabled: true
+    name: ""
+    remoteRefKey: RHCL_BRIDGE_TOKEN
 
   # Runtime application secrets (DB_PASS, DB_ROOT_PASS, DRUPAL_HASH_SALT, DRUPAL_ADMIN_PASS, KEYCLOAK_CLIENT_SECRET, RHCL_BRIDGE_TOKEN)
   app:

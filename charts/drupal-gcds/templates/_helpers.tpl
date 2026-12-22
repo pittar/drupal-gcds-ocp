@@ -91,6 +91,19 @@ Runtime application Secret name.
 {{- end }}
 
 {{/*
+RHCL Portal Provisioning Bridge token Secret name.
+Uses the dedicated ESO-managed Secret when externalSecrets.rhclBridge.enabled=true,
+otherwise falls back to the main application Secret.
+*/}}
+{{- define "drupal-gcds.rhclBridgeSecretName" -}}
+{{- if .Values.externalSecrets.rhclBridge.enabled }}
+{{- default (printf "%s-rhcl-bridge" (include "drupal-gcds.fullname" .)) .Values.externalSecrets.rhclBridge.name }}
+{{- else }}
+{{- include "drupal-gcds.appSecretName" . }}
+{{- end }}
+{{- end }}
+
+{{/*
 Database driver, host, port, name, and user helpers.
 Priority: postgresql.enabled > mariadb.enabled > externalDatabase.
 */}}
@@ -230,9 +243,9 @@ Shared Drupal environment variables (used by main container, bootstrap initConta
 - name: RHCL_BRIDGE_TOKEN
   valueFrom:
     secretKeyRef:
-      name: {{ include "drupal-gcds.appSecretName" . }}
+      name: {{ include "drupal-gcds.rhclBridgeSecretName" . }}
       key: RHCL_BRIDGE_TOKEN
-      optional: true
+      optional: {{ not .Values.externalSecrets.rhclBridge.enabled }}
 {{- end }}
 {{- with .Values.extraEnv }}
 {{- toYaml . | nindent 0 }}
