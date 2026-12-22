@@ -194,7 +194,7 @@ This is a **living document** recording the key architectural, technology, secur
 ## ADR-012: Red Hat Hardened Images & GitOps Tekton Build Pipeline
 
 - **Status**: Accepted (2026-12-22)
-- **Context**: Containerizing Drupal 11 + GCDS for OpenShift requires a minimal-CVE, CIS-hardened runtime image compatible with OpenShift's `restricted-v2` SCC (arbitrary non-root UID, GID 0, port `8080`) and a declarative GitOps CI/CD build workflow pushing to `quay.io/pittar/drupal-gcds-devportal:latest`.
+- **Context**: Containerizing Drupal 11 + GCDS for OpenShift requires a minimal-CVE, CIS-hardened runtime image compatible with OpenShift's `restricted-v2` SCC (arbitrary non-root UID, GID 0, port `8080`) and a declarative GitOps CI/CD build workflow pushing to `quay.io/pittar-rhdh/drupal-gcds-devportal:latest`.
 - **Decision**:
   - Base the root `Containerfile` on **Red Hat Hardened Images** (`registry.access.redhat.com/hi/php:8.5-fpm` and `registry.access.redhat.com/hi/php:8.5-fpm-builder`) using Red Hat's documented multi-stage `dnf5 --installroot` customization pattern.
     - All Drupal `11.5.1` and contributed packages in `composer.lock` support PHP `8.5`.

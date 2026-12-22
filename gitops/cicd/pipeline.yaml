@@ -23,7 +23,7 @@ spec:
     - name: image-name
       type: string
       description: Fully qualified destination image reference (including tag).
-      default: quay.io/pittar/drupal-gcds-devportal:latest
+      default: quay.io/pittar-rhdh/drupal-gcds-devportal:latest
     - name: dockerfile
       type: string
       description: Path to the Containerfile relative to the repository root.

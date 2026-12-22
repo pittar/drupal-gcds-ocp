@@ -10,7 +10,7 @@ Declarative OpenShift GitOps (Argo CD), OpenShift Pipelines (Tekton `v1`), and E
 | **Pipeline** | `drupal-gcds-build` (`tekton.dev/v1`, Cluster Resolver `git-clone` + `buildah` from `openshift-pipelines`) |
 | **Containerfile** | `./Containerfile` (repository root) |
 | **Base Image** | Red Hat Hardened Images (`registry.access.redhat.com/hi/php:8.5-fpm` + `hi/php:8.5-fpm-builder` with hardened Hummingbird RPMs) |
-| **Target Image** | `quay.io/pittar/drupal-gcds-devportal:latest` |
+| **Target Image** | `quay.io/pittar-rhdh/drupal-gcds-devportal:latest` |
 | **Registry Auth** | `ExternalSecret` `quay-io-credentials` (`external-secrets.io/v1`) from `ClusterSecretStore/doppler` key `QUAYIO_DOCKERCFG` -> `kubernetes.io/dockerconfigjson` Secret |
 
 ## Directory Layout
@@ -31,7 +31,7 @@ gitops/
 ## Prerequisites
 
 1. **OpenShift Pipelines Operator** installed (`git-clone` and `buildah` Tasks available in `openshift-pipelines` via the Tekton `cluster` resolver, and automatic `pipeline` ServiceAccount provisioning enabled).
-2. **External Secrets Operator** installed with a healthy `ClusterSecretStore` named `doppler` containing key `QUAYIO_DOCKERCFG` (raw JSON or base64-encoded `.dockerconfigjson` with push access to `quay.io/pittar/drupal-gcds-devportal`).
+2. **External Secrets Operator** installed with a healthy `ClusterSecretStore` named `doppler` containing key `QUAYIO_DOCKERCFG` (raw JSON or base64-encoded `.dockerconfigjson` with push access to `quay.io/pittar-rhdh/drupal-gcds-devportal`).
 3. **OpenShift GitOps (Argo CD)** installed in `openshift-gitops` (or apply directly with `oc apply -k`).
 
 ## Deploy via OpenShift GitOps (Argo CD)
